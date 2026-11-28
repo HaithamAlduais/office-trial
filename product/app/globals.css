@@ -485,7 +485,7 @@ textarea.control {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .md p,
@@ -515,7 +515,8 @@ textarea.control {
 
 .md-list {
   margin: 0;
-  padding-inline-start: var(--space-5);
+  /* both sides: an item in the other language keeps its own direction, and its marker sits on its own side */
+  padding-inline: var(--space-5);
 }
 
 .link-list {
