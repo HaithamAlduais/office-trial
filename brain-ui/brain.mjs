@@ -637,42 +637,61 @@ export function madeUpOf(root, spec) {
   return { words: [...words], data, said: `only the product's own words (${pick(spec.words).length} files) and its made-up data (${pick(spec.data ?? []).length} files) are shown; every other text and every uploaded picture is masked` };
 }
 
-/** In the page: masks every text that is not the product's own words nor its made-up data, and every picture or
- *  video a person uploaded (from another origin than the site's). Returns how many were masked. */
-export function maskAllButMadeUp({ words, data, origin }) {
-  const known = new Set(words);
-  const rects = [];
-  const plain = (s) => s.replace(/\s+/g, " ").trim();
-  const ok = (text) => {
-    const s = plain(text);
-    if (!s) return true;
-    // a person's initials (an avatar's one to three letters) point to a person: masked, whoever they are
-    if (/^\p{L}{1,3}$/u.test(s)) return false;
-    if (data.includes(s)) return true;
-    const tokens = s.match(/\p{L}{2,}/gu) ?? [];
-    return tokens.every((x) => known.has(x.toLowerCase()));
-  };
+/** Whether a text may be shown as it is in a picture: it is the product's own words (every run of letters is a word
+ *  of its word files), or its made-up data (the text, or each number in it, is in the seed or the test accounts).
+ *  Masked whoever wrote them: a person's initials (one to three letters alone), and any run of five or more digits
+ *  (a phone, an account, an id; spaces, «+» and «-» between the digits) that the made-up data does not hold. */
+export function shownAsIs(text, { known, data }) {
+  const s = String(text ?? "").replace(/\s+/g, " ").trim();
+  if (!s) return true;
+  if (/^\p{L}{1,3}$/u.test(s)) return false;
+  const runs = s.match(/\+?\d(?:[\s+-]*\d){4,}/gu) ?? [];
+  if (runs.some((r) => !data.includes(r) && !data.includes(r.replace(/[\s+-]/g, "")))) return false;
+  if (data.includes(s)) return true;
+  const tokens = s.match(/\p{L}{2,}/gu) ?? [];
+  return tokens.every((x) => known.has(x.toLowerCase()));
+}
+
+/** In the page: every text (its words, its boxes), every field's value, and every picture or video a person uploaded
+ *  (from another origin than the site's), with their boxes. The program decides what to mask (shownAsIs). */
+export function textsOfPage({ origin }) {
+  const box = (r) => ({ left: r.left, top: r.top, width: r.width, height: r.height });
+  const texts = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    if (ok(n.textContent ?? "")) continue;
+    if (!(n.textContent ?? "").trim()) continue;
     const range = document.createRange();
     range.selectNodeContents(n);
-    rects.push(...range.getClientRects());
+    texts.push({ text: n.textContent, boxes: [...range.getClientRects()].map(box) });
   }
-  for (const el of document.querySelectorAll("input, textarea")) if (!ok(el.value ?? "")) rects.push(el.getBoundingClientRect());
+  for (const el of document.querySelectorAll("input, textarea")) if (el.value) texts.push({ text: el.value, boxes: [box(el.getBoundingClientRect())] });
+  const uploaded = [];
   for (const el of document.querySelectorAll("img, video, [style*='background-image']")) {
     const src = el.currentSrc || el.src || (getComputedStyle(el).backgroundImage.match(/url\("?([^")]+)/)?.[1] ?? "");
-    if (src && !src.startsWith("data:") && new URL(src, location.href).origin !== origin) rects.push(el.getBoundingClientRect());
+    if (src && !src.startsWith("data:") && new URL(src, location.href).origin !== origin) uploaded.push(box(el.getBoundingClientRect()));
   }
+  return { texts, uploaded };
+}
+
+/** In the page: a grey box over each of these boxes. Returns how many were drawn. */
+export function drawMasks(boxes) {
   let n = 0;
-  for (const r of rects) {
+  for (const r of boxes) {
     if (r.width < 1 || r.height < 1) continue;
-    const box = document.createElement("div");
-    box.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;background:#9aa8a1;border-radius:3px;z-index:2147483647;pointer-events:none`;
-    document.documentElement.append(box);
+    const el = document.createElement("div");
+    el.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;background:#9aa8a1;border-radius:3px;z-index:2147483647;pointer-events:none`;
+    document.documentElement.append(el);
     n += 1;
   }
   return n;
+}
+
+/** Masks a page: every text not shown as it is, and every uploaded picture. Returns how many boxes were drawn. */
+export async function maskAllButMadeUp(page, madeUp, origin) {
+  const known = new Set(madeUp.words);
+  const { texts, uploaded } = await page.evaluate(textsOfPage, { origin });
+  const boxes = [...texts.filter((x) => !shownAsIs(x.text, { known, data: madeUp.data })).flatMap((x) => x.boxes), ...uploaded];
+  return page.evaluate(drawMasks, boxes);
 }
 export const shotName = (id, role, width, lang) => `${id}.${role}.${width}.${lang}.png`;
 
@@ -777,7 +796,7 @@ export async function shots(root, { only = [], site = null } = {}) {
               await page.goto(`${base}${path}`, { waitUntil: "networkidle", timeout: 60_000 });
               // a dialog or a toast left open is not the screen
               await page.keyboard.press("Escape").catch(() => {});
-              const masked = await page.evaluate(maskAllButMadeUp, { words: madeUp.words, data: madeUp.data, origin: new URL(base).origin });
+              const masked = await maskAllButMadeUp(page, madeUp, new URL(base).origin);
               await page.screenshot({ path: join(out, name), type, ...(type === "jpeg" ? { quality: 72 } : {}) });
               writeFileSync(
                 join(out, `${name}.json`),
