@@ -12,9 +12,9 @@ import { PEOPLE } from "../people.ts";
 import { fill, type Lang, type WordKey, type Words } from "../words.ts";
 import { dbDrift, readDbNotes } from "./db.ts";
 import { doableNow, needsHuman, readTasks, STAGES, type Stage, type Task } from "./issues.ts";
-import { mapDrift, readMap, realRoutes, type ProductMap } from "./map.ts";
+import { mapDrift, readMap, realRoutes, screenKeys, type ProductMap } from "./map.ts";
 import { Markdown, MarkdownLine } from "./markdown.tsx";
-import { listOrders, readOrder, type Order } from "./orders.ts";
+import { listOrders, pictureOf, readOrder, type Order } from "./orders.ts";
 import { brainDir, filesIn, officeSettings, readText, repoDir, repoPath, walk } from "./place.ts";
 import { say } from "./sketch.tsx";
 
@@ -83,13 +83,12 @@ function taskTable(tasks: Task[], w: Words, orders: Order[]): Block {
   };
 }
 
-const screenIds = (map: ProductMap) => map.screens.map((s) => s.id);
 
 // ── the pages ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const front: Reader = async ({ w }) => {
   const map = readMap();
-  const orders = listOrders(screenIds(map));
+  const orders = listOrders(screenKeys(map));
   const read = await readTasks();
   const tasks = read.tasks ?? [];
   const blocks: Block[] = [{ kind: "lead", text: w.brainFrontLead }];
@@ -110,7 +109,7 @@ const front: Reader = async ({ w }) => {
 
 const mapPage: Reader = async ({ w, lang, query }) => {
   const map = readMap();
-  const orders = listOrders(screenIds(map));
+  const orders = listOrders(screenKeys(map));
   const read = await readTasks();
   const stageOf = (n: number): Stage | "none" => read.tasks?.find((t) => t.number === n)?.stage ?? "none";
   const ordersOf = (screen: string) => orders.filter((o) => o.sketch?.screens?.some((s) => s.screen === screen));
@@ -161,7 +160,7 @@ const mapPage: Reader = async ({ w, lang, query }) => {
             [w.brainColDevices, s.devices.map((d) => w[`device_${d}` as WordKey] ?? d)],
             [w.brainColReads, s.reads.length ? s.reads.map((c) => ({ text: c, code: true, dir: "ltr" })) : ["—"]],
             [w.brainColWrites, s.writes.length ? s.writes.map((c) => ({ text: c, code: true, dir: "ltr" })) : ["—"]],
-            [w.brainColStates, s.states],
+            [w.brainColStates, s.states.map((st) => ({ text: st[lang], dir: "auto" as const }))],
             [w.brainColOrders, ordersOf(s.id).length ? ordersOf(s.id).map((o) => ({ text: `#${o.n}`, href: `/brain/orders/${o.n}` })) : ["—"]],
           ],
         })),
@@ -249,7 +248,7 @@ const orders: Reader = async (ctx) => {
   const { w, lang, slug } = ctx;
   const map = readMap();
   if (slug[1]) return orderPage(ctx, map);
-  const all = listOrders(screenIds(map));
+  const all = listOrders(screenKeys(map));
   const read = await readTasks();
   return {
     title: w.brainPage_orders,
@@ -273,7 +272,7 @@ const orders: Reader = async (ctx) => {
 
 function orderPage({ w, lang, slug }: Ctx, map: ProductMap): BrainPage | null {
   if (!/^\d+$/.test(slug[1]) || slug.length > 2) return null;
-  const order = readOrder(Number(slug[1]), screenIds(map));
+  const order = readOrder(Number(slug[1]), screenKeys(map));
   if (!order) return null;
   const { repo } = officeSettings();
   const blocks: Block[] = [];
@@ -287,7 +286,17 @@ function orderPage({ w, lang, slug }: Ctx, map: ProductMap): BrainPage | null {
   }
   (s?.screens ?? []).forEach((screen, i) => {
     const name = map.screens.find((x) => x.id === screen.screen)?.names[lang] ?? screen.screen;
-    const pictures = order.pictures.filter((p) => p.startsWith(`${i}-`) && p.endsWith(`-${lang}.png`));
+    // today before the sketch, the phone before the desktop
+    const rank = (p: string) => {
+      const x = pictureOf(p);
+      return x ? (x.when === "before" ? 0 : 2) + (x.width === 390 ? 0 : 1) : 9;
+    };
+    const pictures = order.pictures
+      .filter((p) => {
+        const x = pictureOf(p);
+        return x !== null && x.screen === screen.screen && x.state === screen.state && x.lang === lang;
+      })
+      .sort((a, b) => rank(a) - rank(b));
     blocks.push({
       kind: "section",
       title: name,
@@ -304,8 +313,8 @@ function orderPage({ w, lang, slug }: Ctx, map: ProductMap): BrainPage | null {
 function Pictures({ n, files, w }: { n: number; files: string[]; w: Words }) {
   if (!files.length) return null;
   const label = (f: string) => {
-    const [, which, device] = f.replace(/\.png$/, "").split("-");
-    return `${which === "today" ? w.brainToday : w.brainSketch} · ${w[`device_${device}` as WordKey] ?? device}`;
+    const x = pictureOf(f);
+    return x ? `${x.when === "before" ? w.brainToday : w.brainSketch} · ${x.width === 390 ? w.device_phone : w.device_desktop}` : f;
   };
   return (
     <div className="pictures">
@@ -344,7 +353,7 @@ function Frames({ n, screen, w }: { n: number; screen: number; w: Words }) {
 
 const issues: Reader = async ({ w, query }) => {
   const map = readMap();
-  const orders = listOrders(screenIds(map));
+  const orders = listOrders(screenKeys(map));
   const read = await readTasks();
   const show = ["now", "human", "all"].includes(query.show ?? "") ? (query.show as string) : "all";
   const blocks: Block[] = [{ kind: "lead", text: w.brainIssuesLead }];

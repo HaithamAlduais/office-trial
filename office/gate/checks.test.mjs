@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFil
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { baseRunner, CHECKS, fromBase, main, parse, post, statusesFor, whyNotPost } from "./checks.mjs";
+import { baseRunner, CHECKS, fromBase, main, parse, post, sketchOnly, statusesFor, verdictFor, whyNotPost, wordOf } from "./checks.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -106,21 +106,61 @@ test("posting: refused from a tree with changes, from checks that changed it, an
   assert.equal(whyNotPost({ dirtyBefore: "", dirtyAfter: "", sha, prHead: "" }), null);
 });
 
-test("posting: one status for each check that ran, under its own name; a skipped check is not posted", () => {
-  const results = CHECKS.map((name, n) => ({ name, ok: n !== 2, summary: `${name} said ${"x".repeat(200)}`, skipped: name === "text-scan" }));
+test("posting: one status a check, named office/<check>: passed is success, failed is failure, blocked is error", () => {
+  const results = CHECKS.map((name, n) => ({ name, ok: n !== 2, blocked: name === "text-scan", summary: `${name} said ${"x".repeat(200)}` }));
   const statuses = statusesFor(results, { platform: "win32", node: "v24.15.0" });
-  assert.deepEqual(statuses.map((s) => s.context), ["lint", "types", "unit", "journeys", "secret-scan"]);
-  assert.deepEqual(statuses.map((s) => s.state), ["success", "success", "failure", "success", "success"]);
+  assert.deepEqual(statuses.map((s) => s.context), ["office/lint", "office/types", "office/unit", "office/journeys", "office/brain", "office/secret-scan", "office/text-scan"]);
+  assert.deepEqual(statuses.map((s) => s.state), ["success", "success", "failure", "success", "success", "success", "error"]);
+  assert.deepEqual(results.map(wordOf), ["passed", "passed", "failed", "passed", "passed", "passed", "blocked"]);
   for (const s of statuses) assert.ok(s.description.length <= 140);
   const calls = [];
   post({ gh: (args) => calls.push(args), repo: "owner/repo", sha: "c".repeat(40), statuses });
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 7);
   assert.deepEqual(calls[2].slice(0, 6), ["api", "-X", "POST", `repos/owner/repo/statuses/${"c".repeat(40)}`, "-f", "state=failure"]);
-  assert.ok(calls[2].includes("context=unit"));
+  assert.ok(calls[2].includes("context=office/unit"));
+});
+
+test("the verdict: yes, no, or a sketch alone (one order's folder, nothing else)", () => {
+  assert.deepEqual(verdictFor("yes", { say: "read and run: good" }), { state: "success", description: "read and run: good" });
+  assert.deepEqual(verdictFor("no"), { state: "failure", description: "no" });
+  assert.deepEqual(verdictFor("sketch", { files: ["brain/orders/12/sketch.md", "brain/orders/12/sketch.json", "brain/orders/12/pictures/inbox.list.after.390.ar.png"] }), { state: "success", description: "sketch: no build" });
+  assert.match(verdictFor("sketch", { files: ["brain/orders/12/sketch.md", "product/app/page.tsx"] }).description, /^sketch: it touches product\/app\/page\.tsx, outside brain\/orders\/<n>\/$/);
+  assert.match(verdictFor("sketch", { files: ["brain/orders/12/sketch.md", "brain/orders/13/sketch.md"] }).description, /the sketches of #12 and #13/);
+  assert.match(verdictFor("sketch", { files: ["brain/orders/README.md"] }).description, /outside brain\/orders\/<n>\//);
+  assert.equal(verdictFor("sketch", { files: [] }).state, "failure");
+  assert.deepEqual(sketchOnly(["brain/orders/7/v2/sketch.json"]), { ok: true, n: 7 });
+});
+
+test("the verdict: posted as office/verdict on the pull request's head, by a stand-in for gh", () => {
+  const calls = [];
+  const head = "e".repeat(40);
+  const gh = (args) => {
+    calls.push(args);
+    if (args[0] === "pr") return JSON.stringify({ headRefOid: head, files: [{ path: "brain/orders/12/sketch.md" }] });
+    if (args[0] === "repo") return JSON.stringify({ nameWithOwner: "owner/repo" });
+    return "{}";
+  };
+  const log = console.log;
+  console.log = () => {};
+  let code;
+  try {
+    code = main(["--verdict", "sketch", "--pr", "12"], { gh });
+  } finally {
+    console.log = log;
+  }
+  assert.equal(code, 0);
+  const posted = calls.filter((c) => c[0] === "api");
+  assert.equal(posted.length, 1);
+  assert.equal(posted[0][3], `repos/owner/repo/statuses/${head}`);
+  assert.ok(posted[0].includes("context=office/verdict") && posted[0].includes("state=success") && posted[0].includes("description=sketch: no build"));
+  assert.throws(() => parse(["--verdict", "maybe", "--pr", "1"]), /yes, no or sketch/);
+  assert.throws(() => parse(["--verdict", "yes"]), /wants the pull request/);
 });
 
 test("the command: what it takes, and what it refuses", () => {
   assert.deepEqual(parse([]).checks, CHECKS);
+  assert.equal(parse([]).named, false);
+  assert.equal(parse(["unit"]).named, true);
   assert.equal(parse([]).base, process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : "origin/test");
   const o = parse(["unit", "lint", "--base", "origin/main", "--pr", "7", "--post", "--words", "a.txt", "b.md"]);
   assert.deepEqual([o.checks, o.base, o.pr, o.post, o.words], [["unit", "lint"], "origin/main", "7", true, ["a.txt", "b.md"]]);
@@ -156,7 +196,7 @@ test("the command: text-scan on a pull request's words, posted on its head, by a
   const posted = calls.filter((c) => c[0] === "api");
   assert.equal(posted.length, 1);
   assert.equal(posted[0][3], `repos/owner/repo/statuses/${sha}`);
-  assert.ok(posted[0].includes("context=text-scan") && posted[0].includes("state=success"));
+  assert.ok(posted[0].includes("context=office/text-scan") && posted[0].includes("state=success"));
 
   calls.length = 0;
   const other = (args) => (args[0] === "pr" ? JSON.stringify({ title: "t", body: "b", headRefOid: "d".repeat(40) }) : gh(args));
@@ -168,4 +208,36 @@ test("the command: text-scan on a pull request's words, posted on its head, by a
   }
   assert.equal(code, 3, "a head that is not the pull request's is never posted on");
   assert.equal(calls.filter((c) => c[0] === "api").length, 0);
+});
+
+test("the app's folder: brain/office.json's «app», by default «product», never a path out of the repository", async () => {
+  const { appFolder } = await import("./checks.mjs");
+  const s = scratchRepo();
+  assert.equal(appFolder(s.repo), "product", "no office.json");
+  for (const [app, want] of [[".", "."], ["web", "web"], ["apps/site", "apps/site"], ["../elsewhere", "product"], ["", "product"], [7, "product"]]) {
+    s.put("brain/office.json", JSON.stringify({ app }));
+    assert.equal(appFolder(s.repo), want, JSON.stringify(app));
+  }
+  s.put("brain/office.json", "not json");
+  assert.equal(appFolder(s.repo), "product");
+});
+
+test("the command: a check that cannot run is «blocked», printed so and never taken for passed", () => {
+  const s = scratchRepo();
+  s.put("product/package.json", JSON.stringify({ scripts: { lint: "eslint ." } }));
+  s.put("office/gate/checks.mjs", readFileSync(join(ROOT, "office", "gate", "checks.mjs"), "utf8"));
+  s.git("add", ".");
+  s.git("commit", "-q", "-m", "an app with no brain script");
+  s.git("update-ref", "refs/remotes/origin/test", "HEAD");
+  const said = [];
+  const log = console.log;
+  console.log = (...a) => said.push(a.join(" "));
+  let code;
+  try {
+    code = main(["brain", "--as-is"], { cwd: s.repo });
+  } finally {
+    console.log = log;
+  }
+  assert.equal(code, 1, "a blocked check is no pass");
+  assert.ok(said.some((l) => /^office\/brain: blocked the app has no npm script «brain» \(\d+ s\)$/.test(l)), said.join("\n"));
 });

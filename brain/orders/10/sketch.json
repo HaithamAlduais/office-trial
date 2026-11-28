@@ -6,6 +6,7 @@
   "screens": [
     {
       "screen": "inbox",
+      "state": "list",
       "say": {
         "en": "At the top of the inbox, one line of three badges: how many items are New, Accepted and Closed. The list below stays as it is.",
         "ar": "في أعلى الوارد سطر من ثلاث شارات: عدد الملاحظات الجديدة والمقبولة والمغلقة. وتبقى القائمة تحته كما هي."

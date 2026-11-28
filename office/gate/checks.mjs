@@ -1,28 +1,38 @@
 #!/usr/bin/env node
-// The gate's six checks as one command: lint · types · unit · journeys · secret-scan · text-scan. GitHub's machines may
-// run them (.github/workflows/), and so may the checking role on its own machine, which then posts each result on the
-// commit as a status under the same name. One file, no package: the base branch's own copy can run against a pull
-// request, and does, when the pull request changes this file.
+// The gate's checks as one command: lint · types · unit · journeys · brain · secret-scan · text-scan. GitHub's machines
+// may run them (.github/workflows/, a job each under its plain name), and so may the checking role on its own machine,
+// which then posts each result on the commit as a status named office/<check>; and its own yes or no as office/verdict.
+// It prints one line a check, «office/<check>: passed|failed|blocked <words>», posted as success, failure or error. One
+// file, no package: the base branch's own copy can run against a pull request, and does, when the pull request changes
+// this file.
 //
 //   node office/gate/checks.mjs [check …] [--base origin/test] [--pr <n>] [--words <file> …] [--post]
-//   (or, from product/: npm run checks -- [the same])
+//   node office/gate/checks.mjs --verdict yes|no|sketch --pr <n> [--say <words>]
+//   (or, from the app's folder: npm run checks -- [the same])
 //
-//   check …       some of the six (default: all six)
+// The app is the folder brain/office.json names («app», by default «product»); it has the npm scripts lint,
+// typecheck, test, build, e2e and brain (the Brain agrees with the code), its unit tests in tests/ and its journeys in
+// e2e/.
+//
+//   check …       some of the checks (default: all; text-scan only when it has words to scan)
 //   --base        the base branch, as git names it (default: origin/$GITHUB_BASE_REF, else origin/test)
 //   --pr <n>      the pull request: text-scan reads its title and text, and --post checks that HEAD is its head
 //   --words       files of words for text-scan, instead of --pr (the workflow passes the event's title and text)
 //   --post        post each result on HEAD as a commit status (gh api …/statuses/<sha>), one context per check
 //   --as-is       run this copy even when the base's copy differs (set by the copy that hands over to the base's)
+//   --verdict     post the checking role's verdict on the pull request's head, as office/verdict: yes (success), no
+//                 (failure), or sketch: success «sketch: no build» only when the pull request touches nothing but one
+//                 order's folder brain/orders/<n>/; --say gives the verdict's words
 //
 // Where the base already holds a check (its lint rules, its unit tests, its journeys, its scanner), the base's own copy
 // runs too, so a pull request cannot weaken a check and pass by it at once. Exit: 0 when every check run passed.
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { dirname, isAbsolute, join, posix, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const CHECKS = ["lint", "types", "unit", "journeys", "secret-scan", "text-scan"];
+export const CHECKS = ["lint", "types", "unit", "journeys", "brain", "secret-scan", "text-scan"];
 const HERE = "office/gate/checks.mjs";
 const SCANNER = "office/scan/scan.mjs";
 
@@ -40,6 +50,21 @@ function objectId(git, rev) {
     return "";
   }
 }
+
+/** Where the product's app is in the repository: brain/office.json's «app» («.» for the root), by default «product».
+ *  A path that would leave the repository is not taken. */
+export function appFolder(root) {
+  try {
+    const app = JSON.parse(readFileSync(join(root, "brain", "office.json"), "utf8")).app;
+    if (typeof app === "string" && app.trim() && !isAbsolute(app) && !app.split(/[\\/]/).includes("..")) return app.trim();
+  } catch {
+    // no office.json, or not JSON: the default
+  }
+  return "product";
+}
+
+/** A path of the app, as git names it from the root. */
+const inApp = (ctx, path) => posix.normalize(posix.join(ctx.app, path));
 
 const isTest = (name) => /\.(test|spec)\.[^/]+$/.test(name);
 
@@ -88,12 +113,21 @@ function run(command, args, cwd) {
 
 const counted = (out, re) => [...out.matchAll(re)].reduce((n, m) => n + Number(m[1]), 0);
 
-/** The six checks, each { ok, summary }; `ctx`: { root, product, base, words }. */
+/** Whether the app's package.json has this npm script. */
+function hasScript(dir, name) {
+  try {
+    return Boolean(JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).scripts?.[name]);
+  } catch {
+    return false;
+  }
+}
+
+/** The checks, each { ok, summary }, or { blocked, summary } when it could not run; `ctx`: { root, product, base, words }. */
 export const STEPS = {
   lint(ctx) {
     const own = run("npm", ["run", "lint"], ctx.product);
     const dest = join(ctx.product, "eslint-base.config.mjs");
-    const b = fromBase(ctx.root, ctx.base, "product/eslint.config.mjs", dest);
+    const b = fromBase(ctx.root, ctx.base, inApp(ctx, "eslint.config.mjs"), dest);
     console.log(b.said);
     try {
       if (!b.copied.length) return { ok: own.ok, summary: own.ok ? "no problem, no warning" : "problems found" };
@@ -110,7 +144,7 @@ export const STEPS = {
   unit(ctx) {
     const own = run("npm", ["test"], ctx.product);
     const dest = join(ctx.product, "tests-base");
-    const b = fromBase(ctx.root, ctx.base, "product/tests", dest);
+    const b = fromBase(ctx.root, ctx.base, inApp(ctx, "tests"), dest);
     console.log(b.said);
     let theirs = { ok: true, out: "" };
     try {
@@ -129,7 +163,7 @@ export const STEPS = {
     const build = run("npm", ["run", "build"], ctx.product);
     if (!build.ok) return { ok: false, summary: "the build failed" };
     const dest = join(ctx.product, "e2e-base");
-    const b = fromBase(ctx.root, ctx.base, "product/e2e", dest);
+    const b = fromBase(ctx.root, ctx.base, inApp(ctx, "e2e"), dest);
     console.log(b.said);
     try {
       const r = run("npm", ["run", "e2e"], ctx.product);
@@ -140,13 +174,22 @@ export const STEPS = {
       rmSync(dest, { recursive: true, force: true });
     }
   },
+  brain(ctx) {
+    // the Brain agrees with the code: the app's own script «brain» (in office-trial: the map against the routes, the
+    // data's notes against the schema, every order's sketch drawable)
+    if (!hasScript(ctx.product, "brain")) return { blocked: true, summary: "the app has no npm script «brain»" };
+    const r = run("npm", ["run", "brain"], ctx.product);
+    const pass = counted(r.out, /^ℹ pass (\d+)/gm);
+    const fail = counted(r.out, /^ℹ fail (\d+)/gm);
+    return { ok: r.ok, summary: r.ok ? `the Brain agrees with the code (${pass} checks)` : `the Brain and the code differ: ${fail} of ${pass + fail} checks failed` };
+  },
   "secret-scan"(ctx) {
     const scanner = scannerFor(ctx);
     const r = run("node", [scanner.file, "--diff", ctx.base], ctx.root);
     return { ok: r.ok, summary: `${lastLine(r.out)}${scanner.base ? "" : " (this copy of the scanner: the base has none)"}` };
   },
   "text-scan"(ctx) {
-    if (!ctx.words.length) return { ok: true, skipped: true, summary: "no words to scan: give --pr <n> or --words" };
+    if (!ctx.words.length) return { blocked: true, summary: "no words to scan: give --pr <n> or --words" };
     const scanner = scannerFor(ctx);
     const r = run("node", [scanner.file, "--text", ...ctx.words], ctx.root);
     return { ok: r.ok, summary: lastLine(r.out) };
@@ -177,15 +220,38 @@ export function whyNotPost({ dirtyBefore, dirtyAfter, sha, prHead }) {
   return null;
 }
 
-/** The statuses to post: one for each check that ran, under its own name. */
+/** A check's word: passed, failed, or blocked (it could not run). */
+export const wordOf = (r) => (r.blocked ? "blocked" : r.ok ? "passed" : "failed");
+const STATE = { passed: "success", failed: "failure", blocked: "error" };
+
+/** The statuses to post: one for each check, named office/<check>. */
 export function statusesFor(results, { platform = process.platform, node = process.version } = {}) {
-  return results
-    .filter((r) => !r.skipped)
-    .map((r) => ({
-      context: r.name,
-      state: r.ok ? "success" : "failure",
-      description: `${r.summary} · run by the checking role (${platform}, node ${node})`.slice(0, 140),
-    }));
+  return results.map((r) => ({
+    context: `office/${r.name}`,
+    state: STATE[wordOf(r)],
+    description: `${r.summary} · run on ${platform}, node ${node}`.slice(0, 140),
+  }));
+}
+
+/** Whether a pull request is a sketch alone: every file it touches under one order's folder brain/orders/<n>/. */
+export function sketchOnly(files) {
+  if (!files.length) return { ok: false, why: "it touches no file" };
+  const orders = new Set();
+  for (const f of files) {
+    const m = /^brain\/orders\/(\d+)\//.exec(f);
+    if (!m) return { ok: false, why: `it touches ${f}, outside brain/orders/<n>/` };
+    orders.add(m[1]);
+  }
+  if (orders.size > 1) return { ok: false, why: `it touches the sketches of ${[...orders].map((n) => `#${n}`).join(" and ")}` };
+  return { ok: true, n: Number([...orders][0]) };
+}
+
+/** The verdict to post as office/verdict: yes, no, or sketch (a sketch alone needs no build). */
+export function verdictFor(kind, { say = "", files = [] } = {}) {
+  if (kind === "yes") return { state: "success", description: (say || "yes").slice(0, 140) };
+  if (kind === "no") return { state: "failure", description: (say || "no").slice(0, 140) };
+  const only = sketchOnly(files);
+  return only.ok ? { state: "success", description: "sketch: no build" } : { state: "failure", description: `sketch: ${only.why}`.slice(0, 140) };
 }
 
 export function post({ gh, repo, sha, statuses }) {
@@ -199,20 +265,25 @@ const ghReal = (args) => execFileSync("gh", args, { encoding: "utf8", stdio: ["i
 // ── the command ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export function parse(argv) {
-  const o = { checks: [], base: "", pr: "", words: [], post: false, asIs: false };
+  const o = { checks: [], base: "", pr: "", words: [], post: false, asIs: false, verdict: "", say: "", named: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--base") o.base = argv[++i] ?? "";
     else if (a === "--pr") o.pr = argv[++i] ?? "";
     else if (a === "--post") o.post = true;
     else if (a === "--as-is") o.asIs = true;
+    else if (a === "--verdict") o.verdict = argv[++i] ?? "";
+    else if (a === "--say") o.say = argv[++i] ?? "";
     else if (a === "--words") while (argv[i + 1] && !argv[i + 1].startsWith("--")) o.words.push(argv[++i]);
     else if (CHECKS.includes(a)) o.checks.push(a);
     else throw new Error(`what is «${a}»? The checks are ${CHECKS.join(", ")}`);
   }
-  if (!o.checks.length) o.checks = [...CHECKS];
+  o.named = o.checks.length > 0;
+  if (!o.named) o.checks = [...CHECKS];
   o.base ||= process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : "origin/test";
   if (o.pr && !/^\d+$/.test(o.pr)) throw new Error("--pr wants the pull request's number");
+  if (o.verdict && !["yes", "no", "sketch"].includes(o.verdict)) throw new Error("--verdict is yes, no or sketch");
+  if (o.verdict && !o.pr) throw new Error("--verdict wants the pull request: --pr <n>");
   return o;
 }
 
@@ -231,6 +302,14 @@ export function baseRunner(root, base, scratch, self) {
 /** The command. `gh` runs GitHub's program (a stand-in in the tests); `cwd`: where the repository is. */
 export function main(argv, { gh = ghReal, cwd = process.cwd() } = {}) {
   const o = parse(argv);
+  if (o.verdict) {
+    const pr = JSON.parse(gh(["pr", "view", o.pr, "--json", "headRefOid,files"]));
+    const repo = JSON.parse(gh(["repo", "view", "--json", "nameWithOwner"])).nameWithOwner;
+    const v = verdictFor(o.verdict, { say: o.say, files: (pr.files ?? []).map((f) => f.path) });
+    post({ gh, repo, sha: pr.headRefOid, statuses: [{ context: "office/verdict", ...v }] });
+    console.log(`office/verdict: ${v.state} ${v.description} · posted on ${repo}@${pr.headRefOid.slice(0, 7)}`);
+    return 0;
+  }
   const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8" }).trim();
   const scratch = mkdtempSync(join(tmpdir(), "office-checks-"));
   try {
@@ -258,7 +337,10 @@ export function main(argv, { gh = ghReal, cwd = process.cwd() } = {}) {
         words.push(join(scratch, "title.txt"), join(scratch, "text.md"));
       }
     }
-    const ctx = { root, product: join(root, "product"), base: o.base, words, scratch };
+    const app = appFolder(root);
+    const ctx = { root, app, product: join(root, app), base: o.base, words, scratch };
+    // text-scan scans the pull request's words: in a run of all the checks with no words to scan, it is left out
+    if (!o.named && !words.length) o.checks = o.checks.filter((c) => c !== "text-scan");
     console.log(`The checks at ${sha.slice(0, 7)}, against ${o.base}: ${o.checks.join(" · ")}`);
     const results = [];
     for (const name of o.checks) {
@@ -268,14 +350,14 @@ export function main(argv, { gh = ghReal, cwd = process.cwd() } = {}) {
       try {
         r = STEPS[name](ctx);
       } catch (error) {
-        r = { ok: false, summary: `it could not run: ${error.message}` };
+        r = { blocked: true, summary: `it could not run: ${error.message}` };
       }
       results.push({ name, ...r, seconds: Math.round((Date.now() - started) / 1000) });
     }
     const dirtyAfter = dirty();
     console.log(`\n━━━ the checks at ${sha.slice(0, 7)} ━━━`);
-    for (const r of results) console.log(`${r.skipped ? "skipped" : r.ok ? "pass   " : "FAIL   "} ${r.name.padEnd(12)} ${String(r.seconds).padStart(4)} s  ${r.summary}`);
-    const allOk = results.every((r) => r.ok);
+    for (const r of results) console.log(`office/${r.name}: ${wordOf(r)} ${r.summary} (${r.seconds} s)`);
+    const allOk = results.every((r) => wordOf(r) === "passed");
     if (o.post) {
       const why = whyNotPost({ dirtyBefore, dirtyAfter: dirtyAfter !== dirtyBefore ? dirtyAfter : "", sha, prHead });
       if (why) {

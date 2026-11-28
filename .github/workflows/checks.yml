@@ -1,8 +1,9 @@
-# The gate on GitHub's machines: every pull request into test or main runs these checks, and GitHub's rules require
-# them by name — lint · types · unit · journeys · secret-scan (and text-scan, in words.yml).
+# The gate on GitHub's machines: every pull request into test or main runs these checks, each a job under its plain
+# name — lint · types · unit · journeys · brain · secret-scan (and text-scan, in words.yml).
 #
-# Each job runs one check of office/gate/checks.mjs, the same command the checking role runs on its own machine when
-# GitHub's machines do not run (it then posts each result on the commit as a status under the same name). Where the
+# Each job runs one check of office/gate/checks.mjs, the same command the checking role runs on its own machine, which
+# posts each result on the commit as a status named office/<check>. GitHub's rules require the office/… names only, so
+# a job that fails at start (as on this account today) blocks nothing. Where the
 # base branch holds a check (its lint rules, its tests, its journeys, its scanner, the runner itself), the base's own
 # copy runs too. What this file cannot hold: a pull request runs its own copy of this file.
 name: checks
@@ -104,6 +105,25 @@ jobs:
           name: journey-traces
           path: product/test-results/
           retention-days: 7
+
+  brain:
+    name: brain
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: product/package-lock.json
+      - name: Install
+        working-directory: product
+        run: npm ci
+      - name: brain
+        run: node office/gate/checks.mjs brain
 
   secret-scan:
     name: secret-scan
