@@ -54,6 +54,13 @@ test("The map: lanes by role, filters kept in the address, a flow with only its 
   await expect(frames).toHaveCount(5);
   await expect(page.locator(".lane:not(.sk)")).toHaveText([/Member\s+2 screens/, /Public\s+3 screens/]);
   await expect(page.locator(".frame.start")).toHaveAttribute("data-id", "home");
+  // the frames nearest the middle run the product's own page live, but only at a zoom of 0.22 or more
+  await expect(page.locator(".frame.live")).toHaveCount(5);
+  await expect(page.locator('.frame[data-id="home"] iframe')).toHaveAttribute("src", "/");
+  for (let i = 0; i < 16; i++) await page.getByRole("button", { name: "Zoom out" }).click();
+  await expect(page.locator(".frame.live")).toHaveCount(0);
+  await page.getByRole("button", { name: "Fit" }).click();
+  await expect(page.locator(".frame.live")).toHaveCount(5);
   await page.getByRole("button", { name: "Sign-in", exact: true }).click();
   await expect(page).toHaveURL(/\/brain\/map\?module=account$/);
   await expect(frames).toHaveCount(1);
@@ -67,6 +74,11 @@ test("The map: lanes by role, filters kept in the address, a flow with only its 
   await page.goto("/brain/map?role=admin&module=feedback");
   await ready(page);
   await expect(page.locator(".lane:not(.sk)")).toHaveText([/Admin\s+3 screens/]);
+  // in Arabic the lanes are laid from the right: the first lane is the one furthest to the right
+  await page.goto("/brain/map?lang=ar");
+  await ready(page);
+  const [first, second] = await page.locator(".lane:not(.sk)").evaluateAll((ls) => ls.map((l) => l.getBoundingClientRect().left));
+  expect(first).toBeGreaterThan(second);
 });
 
 test("A screen waiting on a sketch wears its badge; the badge opens the sketch's sheet, and Esc closes it", async ({ page }) => {

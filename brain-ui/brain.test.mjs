@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { build, check, dbNotes, filesOf, generate, idOf, main, mapDiff, mapText, readJourneys, structure } from "./brain.mjs";
 
@@ -193,4 +194,21 @@ test("the command prints one line, office/brain: passed or failed, and exits 1 o
   } finally {
     done(root);
   }
+});
+
+test("the pages' words: both languages hold the same keys, none empty, the Arabic in Arabic letters where it is words", () => {
+  const words = JSON.parse(readFileSync(fileURLToPath(new URL("./words.json", import.meta.url)), "utf8"));
+  assert.deepEqual(Object.keys(words).sort(), ["ar", "en"]);
+  assert.deepEqual(Object.keys(words.ar).sort(), Object.keys(words.en).sort());
+  // a sentence said to a chat, a language's own name and a place of a value are the same in both
+  const same = new Set(["lang_en", "lang_ar", "sayAccept", "sayAcceptV", "sayChange"]);
+  for (const [k, v] of Object.entries(words.ar)) {
+    assert.ok(v.trim(), `ar.${k} is empty`);
+    assert.ok(words.en[k].trim(), `en.${k} is empty`);
+    if (!same.has(k)) assert.match(v, /[؀-ۿ]/, `ar.${k} is not written in Arabic`);
+    assert.deepEqual([...v.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort(), [...words.en[k].matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort(), `${k}: the same {places} in both`);
+  }
+  // every word the pages ask for is there
+  const code = readFileSync(fileURLToPath(new URL("./brain.js", import.meta.url)), "utf8");
+  for (const m of code.matchAll(/t\("([\w-]+)"/g)) assert.ok(m[1] in words.en, `brain.js asks for «${m[1]}»`);
 });
