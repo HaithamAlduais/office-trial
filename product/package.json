@@ -1,0 +1,34 @@
+{
+  "name": "feedback-inbox",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A made-up product for trying an office of AI agents: send feedback, read it, accept or close it.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --test \"tests/**/*.test.ts\"",
+    "e2e": "playwright test",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run e2e"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.4.6",
+    "typescript": "6.0.3"
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "about": "The map of the made-up product «Feedback inbox»: each screen, the routes behind it, and the four rules. product/tests/map.test.ts holds it to the code.",
+  "product": {
+    "folder": "product",
+    "names": { "en": "Feedback inbox", "ar": "صندوق الملاحظات" },
+    "languages": ["en", "ar"],
+    "people": [
+      { "id": "maya", "role": "user", "names": { "en": "Maya", "ar": "مايا" } },
+      { "id": "karim", "role": "member", "names": { "en": "Karim", "ar": "كريم" } },
+      { "id": "lena", "role": "admin", "names": { "en": "Lena", "ar": "لينا" } }
+    ]
+  },
+  "screens": [
+    {
+      "id": "send",
+      "route": "/",
+      "file": "product/app/page.tsx",
+      "names": { "en": "Send feedback", "ar": "إرسال ملاحظة" },
+      "who": ["everyone"],
+      "reads": [],
+      "writes": ["POST /api/feedback"],
+      "states": ["form", "sending", "error: what is missing or too long", "error: something went wrong", "thank you"]
+    },
+    {
+      "id": "inbox",
+      "route": "/inbox",
+      "file": "product/app/inbox/page.tsx",
+      "names": { "en": "Inbox", "ar": "الوارد" },
+      "who": ["member", "admin"],
+      "reads": ["GET /api/feedback"],
+      "writes": [],
+      "states": ["loading", "sign in first (nobody signed in)", "refused (a user)", "error", "empty", "the list"]
+    },
+    {
+      "id": "item",
+      "route": "/inbox/[id]",
+      "file": "product/app/inbox/[id]/page.tsx",
+      "names": { "en": "One item", "ar": "ملاحظة واحدة" },
+      "who": ["member", "admin"],
+      "reads": ["GET /api/feedback/[id]"],
+      "writes": ["POST /api/feedback/[id]/accept", "POST /api/feedback/[id]/close"],
+      "states": ["loading", "sign in first", "refused (a user)", "not found", "error", "read only (a member)", "New, with Accept and Close (an admin)", "Accepted, with Close (an admin)", "Closed: nothing to press", "refused by the route: closed"]
+    },
+    {
+      "id": "sign-in",
+      "route": "/sign-in",
+      "file": "product/app/sign-in/page.tsx",
+      "names": { "en": "Sign in", "ar": "الدخول" },
+      "who": ["everyone"],
+      "reads": [],
+      "writes": ["POST /api/sign-in", "POST /api/sign-out"],
+      "states": ["not signed in", "signed in as one of the three", "error"]
+    },
+    {
+      "id": "design",
+      "route": "/design",
+      "file": "product/app/design/page.tsx",
+      "names": { "en": "Design system", "ar": "نظام التصميم" },
+      "who": ["everyone"],
+      "reads": [],
+      "writes": [],
+      "states": ["one state: the tokens and the five parts"]
+    }
+  ],
+  "routes": [
+    { "call": "POST /api/feedback", "file": "product/app/api/feedback/route.ts", "who": ["everyone"], "rules": [1], "answers": { "201": "sent: its id", "400": "what is sent is not one" } },
+    { "call": "GET /api/feedback", "file": "product/app/api/feedback/route.ts", "who": ["member", "admin"], "rules": [2], "answers": { "200": "every item, newest first", "401": "nobody signed in", "403": "a user" } },
+    { "call": "GET /api/feedback/[id]", "file": "product/app/api/feedback/[id]/route.ts", "who": ["member", "admin"], "rules": [2, 3, 4], "answers": { "200": "the item, and what this person may do with it", "401": "nobody signed in", "403": "a user", "404": "no such item" } },
+    { "call": "POST /api/feedback/[id]/accept", "file": "product/app/api/feedback/[id]/accept/route.ts", "who": ["admin"], "rules": [3, 4], "answers": { "200": "accepted", "401": "nobody signed in", "403": "not an admin", "404": "no such item", "409": "it is closed", "415": "not JSON" } },
+    { "call": "POST /api/feedback/[id]/close", "file": "product/app/api/feedback/[id]/close/route.ts", "who": ["admin"], "rules": [3], "answers": { "200": "closed", "401": "nobody signed in", "403": "not an admin", "404": "no such item", "415": "not JSON" } },
+    { "call": "POST /api/sign-in", "file": "product/app/api/sign-in/route.ts", "who": ["everyone"], "rules": [], "answers": { "200": "a signed cookie", "400": "not one of the three", "503": "no signing key (production)" } },
+    { "call": "POST /api/sign-out", "file": "product/app/api/sign-out/route.ts", "who": ["everyone"], "rules": [], "answers": { "200": "the cookie taken away", "415": "not JSON" } }
+  ],
+  "rules": [
+    { "n": 1, "says": "Anyone may send feedback.", "code": "product/lib/rules.ts maySend", "test": "product/tests/rule-1-anyone-may-send.test.ts" },
+    { "n": 2, "says": "Only a member or an admin may list and read feedback.", "code": "product/lib/rules.ts mayRead", "test": "product/tests/rule-2-members-and-admins-read.test.ts" },
+    { "n": 3, "says": "Only an admin may accept or close feedback.", "code": "product/lib/rules.ts mayDecide", "test": "product/tests/rule-3-only-an-admin-decides.test.ts" },
+    { "n": 4, "says": "A closed item cannot be accepted.", "code": "product/lib/rules.ts mayAccept", "test": "product/tests/rule-4-closed-is-never-accepted.test.ts" }
+  ],
+  "states": [
+    { "id": "new", "names": { "en": "New", "ar": "جديدة" }, "to": ["accepted", "closed"] },
+    { "id": "accepted", "names": { "en": "Accepted", "ar": "مقبولة" }, "to": ["closed"] },
+    { "id": "closed", "names": { "en": "Closed", "ar": "مغلقة" }, "to": [] }
+  ],
+  "journeys": [
+    { "says": "A user sends feedback and a member sees it", "file": "product/e2e/journeys.spec.ts" },
+    { "says": "A member sees no Accept, and the route refuses it", "file": "product/e2e/journeys.spec.ts" },
+    { "says": "An admin accepts, and the state changes", "file": "product/e2e/journeys.spec.ts" },
+    { "says": "The switch turns every screen to Arabic, right to left", "file": "product/e2e/journeys.spec.ts" }
+  ]
+}

@@ -1,0 +1,114 @@
+// «/design» — the design system on one page: its tokens and its five parts (brain/map.json, screen «design»).
+import { cookies } from "next/headers";
+import { WORDS, langOf, LANG_COOKIE } from "../../lib/words.ts";
+import { COLORS, RADIUS, SPACE, TEXT } from "../../lib/tokens.ts";
+import { STATES } from "../../lib/feedback.ts";
+import { Badge, Button, Card, Field, PageHeader } from "../../components/ui.tsx";
+
+export default async function DesignPage() {
+  const w = WORDS[langOf((await cookies()).get(LANG_COOKIE)?.value)];
+  return (
+    <>
+      <PageHeader title={w.designTitle} lead={w.designLead} />
+      <div className="stack">
+        <h2>{w.tokens}</h2>
+        <Card title={w.colors}>
+          <div className="swatches">
+            {Object.entries(COLORS).map(([name, value]) => (
+              <div className="swatch" key={name}>
+                <span className="swatch-chip" style={{ background: `var(--color-${name})` }} />
+                <span>
+                  <code>--color-{name}</code>
+                  <br />
+                  <span className="muted" dir="ltr">
+                    {value}
+                  </span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </Card>
+        <Card title={w.spacing}>
+          <div className="stack" style={{ gap: "var(--space-2)" }}>
+            {Object.entries(SPACE).map(([name, value]) => (
+              <div className="token" key={name}>
+                <code>--space-{name}</code>
+                <span className="token-bar" style={{ inlineSize: `var(--space-${name})` }} />
+                <span className="muted" dir="ltr">
+                  {value}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Card>
+        <Card title={w.corners}>
+          <div className="row">
+            {Object.entries(RADIUS).map(([name, value]) => (
+              <div className="token" key={name}>
+                <span className="token-corner" style={{ borderRadius: `var(--radius-${name})` }} />
+                <span>
+                  <code>--radius-{name}</code>
+                  <br />
+                  <span className="muted" dir="ltr">
+                    {value}
+                  </span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </Card>
+        <Card title={w.type}>
+          <div className="stack" style={{ gap: "var(--space-2)" }}>
+            {Object.entries(TEXT).map(([name, value]) => (
+              <div key={name}>
+                <code className="small">
+                  --text-{name} · <span dir="ltr">{value}</span>
+                </code>
+                <div style={{ fontSize: `var(--text-${name})` }}>{w.typeSample}</div>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <h2>{w.parts}</h2>
+        <Card title={w.partButton}>
+          <div className="row">
+            <Button>{w.primary}</Button>
+            <Button variant="secondary">{w.secondary}</Button>
+            <Button variant="quiet">{w.quiet}</Button>
+            <Button disabled>{w.disabled}</Button>
+          </div>
+        </Card>
+        <Card title={w.partCard}>
+          <Card title={w.sampleCardTitle}>
+            <p className="muted" style={{ margin: 0 }}>
+              {w.sampleCardBody}
+            </p>
+          </Card>
+        </Card>
+        <Card title={w.partField}>
+          <div className="stack">
+            <Field id="sample-field" label={w.sampleField} hint={w.sampleFieldHint}>
+              <input id="sample-field" className="control" aria-describedby="sample-field-hint" />
+            </Field>
+            <Field id="sample-field-error" label={w.sampleField} error={w.sampleFieldError}>
+              <input id="sample-field-error" className="control" aria-invalid aria-describedby="sample-field-error-error" />
+            </Field>
+          </div>
+        </Card>
+        <Card title={w.partBadge}>
+          <div className="row">
+            {STATES.map((s) => (
+              <Badge key={s} state={s}>
+                {w[`state_${s}` as const]}
+              </Badge>
+            ))}
+          </div>
+        </Card>
+        <Card title={w.partHeader}>
+          <PageHeader level={2} title={w.sampleHeaderTitle} lead={w.sampleHeaderLead} actions={<Button variant="secondary">{w.secondary}</Button>} />
+        </Card>
+      </div>
+    </>
+  );
+}
