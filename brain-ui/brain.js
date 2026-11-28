@@ -118,12 +118,14 @@
       b.setAttribute("aria-label", b.title);
     }
   };
+  /** The pages' languages: every language of their words, the product's own first (2.5). */
+  const pageLangs = () => [...new Set([...SITE.languages.filter((l) => WORDS[l]), ...Object.keys(WORDS)])];
   const pickLang = () => {
     const asked = here().q.get("lang");
     const kept = store.get("brain.lang", "");
-    lang = [asked, kept].find((l) => l && SITE.languages.includes(l)) ?? SITE.languages[0] ?? "en";
+    lang = [asked, kept].find((l) => l && pageLangs().includes(l)) ?? pageLangs()[0] ?? "en";
     if (!WORDS[lang]) lang = "en";
-    if (asked && SITE.languages.includes(asked)) store.set("brain.lang", asked);
+    if (asked && pageLangs().includes(asked)) store.set("brain.lang", asked);
     document.documentElement.lang = lang;
     document.documentElement.dir = isRtl() ? "rtl" : "ltr";
   };
@@ -187,10 +189,13 @@
   const screenName = (s) => named(s.names, s.id);
 
   // the orders: their pictures, and the stage of their issue when the issues are known
-  const orderPic = (o, screenId, when, w = width()) => {
-    const pick = (wd, l) => o.pictures.find((p) => p.endsWith(`.${when}.${wd}.${l}.png`) && (!screenId || p.split("/").pop().startsWith(`${screenId}.`)));
-    const file = pick(w, lang) ?? pick(390, lang) ?? pick(w, SITE.languages[0]) ?? pick(390, SITE.languages[0]);
-    return file ? `${BASE}/files/${file.replace(/^brain\//, "")}` : null;
+  const picUrl = (p) => `${BASE}/files/${p.file.replace(/^brain\//, "")}`;
+  /** An order's picture: this view, version, screen and state, at this width and language, else the nearest. */
+  const orderPic = (o, screenId, when, w = width(), v = 1, state = null, l = lang) => {
+    const pick = (wd, ln) => o.pictures.find((p) => p.view === when && p.v === v && p.width === wd && p.lang === ln && (!screenId || p.screen === screenId) && (!state || p.state === state));
+    const first = SITE.languages[0];
+    const p = pick(w, l) ?? pick(390, l) ?? pick(1280, l) ?? pick(w, first) ?? pick(390, first) ?? pick(1280, first);
+    return p ? picUrl(p) : null;
   };
   const stageOf = (tasks, n) => tasks?.find((x) => x.n === n)?.stage ?? null;
   const waiting = (orders, tasks) => orders.filter((o) => stageOf(tasks, o.n) === "ready");
@@ -303,7 +308,7 @@
 
   // 3.1 the front
   pages[""] = async () => {
-    const [map, orders, iss] = await Promise.all([load("map"), load("orders"), issues()]);
+    const [checks, orders, iss] = await Promise.all([load("checks"), load("orders"), issues()]);
     const tasks = iss?.tasks ?? null;
     const os = orders?.orders ?? [];
     const days = (at) => Math.max(0, Math.floor((Date.now() - Date.parse(at)) / 86400000));
@@ -334,7 +339,7 @@
         .map((st) => (SITE.repo ? ext(gh(`issues?q=${encodeURIComponent(`is:issue is:open label:office label:${st}`)}`), `${label(st)}`, "chip") : ""))
         .join("")}</div>`;
     }
-    const c = map?.checks;
+    const c = checks;
     const tiles = [
       ["map", "tabMap", "lineMap"],
       ["issues", "tabIssues", "lineIssues"],
@@ -448,14 +453,17 @@
     const order = (x, y) => (y.id === map.start) - (x.id === map.start) || x.module.localeCompare(y.module) || x.id.localeCompare(y.id);
     for (const l of lanes) l.screens.sort(order);
     const used = lanes.filter((l) => l.screens.length);
-    const sketchLanes = os.filter((o) => (!f.order || String(o.n) === f.order) && f.order !== "none" && o.screensTouched.some((s) => ids.has(s)));
+    // a sketch's lane: the sketch's own screens (its sketch.json), else, for an order drawn the older way, a frame per
+    // real screen it pictures
+    const skScreens = (o) => (o.sketch?.screens?.some((x) => x.id) ? o.sketch.screens.filter((x) => x.id).map((x) => ({ sid: x.id, title: x.title ?? x.id })) : o.screensTouched.filter((s) => ids.has(s)).map((s) => ({ sid: s, title: s })));
+    const sketchLanes = os.filter((o) => (!f.order || String(o.n) === f.order) && f.order !== "none" && o.screensTouched.some((s) => ids.has(s)) && skScreens(o).length);
     const pos = {};
     const place = (key, i, k, extra) => (pos[key] = { x: PAD + i * (laneW + GX) + (k % per) * (FW + GX), y: PAD + HEAD + Math.floor(k / per) * (FH + GY), ...extra });
     used.forEach((l, i) => l.screens.forEach((s, k) => place(s.id, i, k, { s })));
-    sketchLanes.forEach((o, j) => o.screensTouched.filter((s) => ids.has(s)).forEach((sid, k) => place(`#${o.n}:${sid}`, used.length + j, k, { o, sid })));
+    sketchLanes.forEach((o, j) => skScreens(o).forEach((x, k) => place(`#${o.n}:${x.sid}`, used.length + j, k, { o, sid: x.sid, title: x.title })));
     const nLanes = used.length + sketchLanes.length;
     const W = PAD * 2 + Math.max(1, nLanes) * laneW + Math.max(0, nLanes - 1) * GX;
-    const rows = Math.max(1, ...used.map((l) => Math.ceil(l.screens.length / per)), ...sketchLanes.map((o) => Math.ceil(o.screensTouched.length / per)));
+    const rows = Math.max(1, ...used.map((l) => Math.ceil(l.screens.length / per)), ...sketchLanes.map((o) => Math.ceil(skScreens(o).length / per)));
     const H = PAD * 2 + HEAD + rows * (FH + GY) - GY;
     // right to left: the first lane on the right
     const X = (x, w = FW) => (isRtl() ? W - x - w : x);
@@ -468,7 +476,12 @@
       const steps = flow.steps.filter((x) => x.next);
       arrows = steps.filter((x) => pos[x.screen] && pos[x.next]).map((x) => ({ from: x.screen, to: x.next, label: `${x.n} · ${x.element}`, kind: "brain" }));
     }
-    for (const o of sketchLanes) for (const sid of o.screensTouched) if (pos[sid] && pos[`#${o.n}:${sid}`]) arrows.push({ from: sid, to: `#${o.n}:${sid}`, label: `#${o.n}`, kind: "sketch" });
+    // a sketch's arrows are the ones its sketch.json writes: an end that is the sketch's own screen is its frame
+    for (const o of sketchLanes)
+      for (const x of o.sketch?.arrows ?? []) {
+        const end = (id) => (pos[`#${o.n}:${id}`] ? `#${o.n}:${id}` : pos[id] ? id : null);
+        if (end(x.from) && end(x.to)) arrows.push({ from: end(x.from), to: end(x.to), label: x.label ?? `#${o.n}`, kind: "sketch" });
+      }
     const curve = (x) => {
       const p = pos[x.from];
       const q = pos[x.to];
@@ -496,7 +509,7 @@
           const style = `left:${X(p.x)}px;top:${p.y}px;width:${FW}px`;
           if (p.o) {
             const pic = orderPic(p.o, p.sid, "after", desk ? 1280 : 390);
-            return `<a class="frame sketch" data-id="${esc(key)}" href="${esc(link(`/orders/${p.o.n}`, { screen: p.sid }))}" style="${style}">${pic ? `<img loading="lazy" src="${esc(pic)}" style="height:${IH}px" alt="">` : `<span class="noshot" style="height:${IH}px">#${p.o.n}</span>`}<span class="cap"><b>#${p.o.n}</b> <code>${esc(p.sid)}</code></span></a>`;
+            return `<a class="frame sketch" data-id="${esc(key)}" href="${esc(link(`/orders/${p.o.n}`, { screen: p.sid }))}" style="${style}">${pic ? `<img loading="lazy" src="${esc(pic)}" style="height:${IH}px" alt="">` : `<span class="noshot" style="height:${IH}px">#${p.o.n}</span>`}<span class="cap"><b dir="auto">${esc(p.title ?? p.sid)}</b> <code>#${p.o.n} · ${esc(p.sid)}</code></span></a>`;
           }
           const pic = shot(map, p.s, f.role || p.s.roles[0], desk ? 1280 : 390);
           const marked = marks.some((o) => o.screensTouched.includes(p.s.id));
@@ -793,27 +806,52 @@
     const o = os.find((x) => String(x.n) === parts[1]);
     if (!o) return notFound();
     const stage = stageOf(tasks, o.n);
-    const screens = [...new Set(o.pictures.map((p) => p.split("/").pop().split(".")[0]))];
-    const pick = q.get("screen") && screens.includes(q.get("screen")) ? q.get("screen") : screens[0];
-    const pairOf = (sid) => {
-      const before = orderPic(o, sid, "before");
-      const after = orderPic(o, sid, "after");
-      return `<div class="pair">${before ? `<figure><figcaption>${esc(t("before"))}</figcaption><img class="pic ${device}" src="${esc(before)}" alt=""></figure>` : ""}${after ? `<figure><figcaption>${esc(t("after"))}</figcaption><img class="pic ${device}" src="${esc(after)}" alt=""></figure>` : ""}</div>`;
+    const sk = o.sketch?.screens ?? [];
+    const ids = [...new Set([...sk.map((x) => x.id ?? x.screen).filter(Boolean), ...o.pictures.map((p) => p.screen)])];
+    const pick = (k, list, fallback) => (list.map(String).includes(q.get(k)) ? q.get(k) : fallback);
+    const screen = pick("screen", ids, ids[0] ?? "");
+    const v = Number(pick("v", o.versions.map((x) => x.v), 1));
+    const dev = q.get("device") === "phone" || q.get("device") === "desktop" ? q.get("device") : device;
+    const w = dev === "desktop" ? 1280 : 390;
+    const pics = o.pictures.filter((p) => p.screen === screen && p.v === v);
+    const states = [...new Set(pics.map((p) => p.state))];
+    const state = pick("state", states, states.includes("with-data") ? "with-data" : (states[0] ?? ""));
+    const langs = [...new Set(pics.map((p) => p.lang))].sort((x, y) => SITE.languages.indexOf(x) - SITE.languages.indexOf(y));
+    const plang = pick("in", langs, langs.includes(lang) ? lang : (langs[0] ?? lang));
+    const view = pick("view", ["before", "after", "side"], "after");
+    const x = sk.find((y) => (y.id ?? y.screen) === screen) ?? null;
+    const page = o.pages.find((f) => x?.file && f.endsWith(`/${v > 1 ? `v${v}/` : ""}${x.file}`)) ?? null;
+    const figure = (vw) => {
+      const src = orderPic(o, screen, vw, w, v, state, plang);
+      const word = esc(t(vw === "before" ? "before" : "after"));
+      if (src) return `<figure><figcaption>${word} · ${w} · ${esc(plang)}</figcaption><img class="pic ${dev}" src="${esc(src)}" alt=""></figure>`;
+      if (vw === "after" && page) return `<figure><figcaption>${word} · ${esc(t("theSavedPage"))}</figcaption>${frame(`${BASE}/files/${page.replace(/^brain\//, "")}`, dev, "saved")}</figure>`;
+      return `<figure><figcaption>${word}</figcaption><div class="noshot big">${esc(t("noPictureHere"))}</div></figure>`;
     };
+    const group = (k, word, items, on) => (items.length > 1 ? `<div class="grp"><span class="note">${esc(t(word))}</span>${seg(k, items, on, t(word))}</div>` : "");
+    const real = x?.replaces && map?.screens.find((s) => s.id === x.replaces);
     return {
       title: `#${o.n}`,
       back: link("/orders"),
       wide: true,
-      body: `<section class="hero"><span class="eyebrow">${mono(`#${o.n}`)} ${stage ? label(stage) : ""} · ${esc(o.kind ?? "")} · ${esc(count(o.version, "versionOne", "versionMany"))}</span><h2 dir="auto">${esc(orderTitle(o, tasks))}</h2>
+      body: `<section class="hero"><span class="eyebrow">${mono(`#${o.n}`)} ${stage ? label(stage) : ""} · ${esc(o.kind ?? "")} · ${esc(t("roundN", { n: o.round }))}${o.base ? ` · ${esc(t("drawnOn"))} ${mono(o.base.slice(0, 7))}` : ""} · ${esc(count(o.version, "versionOne", "versionMany"))}</span><h2 dir="auto">${esc(orderTitle(o, tasks))}</h2>
           <div class="actions">${SITE.repo ? ext(gh(`issues/${o.n}`), esc(t("onGitHub")), "btn") : ""}${a(link("/map", { order: o.n }), esc(t("onTheMap")), "btn")}</div></section>
-        ${!stage || stage === "ready" ? twoButtons(o.n) : `<p class="note">${esc(t("waitsFor", { stage: t(`stage_${stage}`) }))}</p>`}
-        ${screens.length > 1 ? `<div class="chips">${screens.map((sid) => chip("screen", sid, mono(sid), pick)).join("")}</div>` : ""}
-        ${pick ? pairOf(pick) : ""}
-        ${o.screensTouched.length && map ? `<p class="note">${o.screensTouched.map((sid) => map.screens.find((x) => x.id === sid)).filter(Boolean).map((x) => `${esc(t("replaces"))} ${a(link(`/screens/${x.id}`), auto(screenName(x)))}`).join(" · ")}</p>` : ""}
+        ${stage === "ready" ? twoButtons(o.n, o.version > 1 ? v : null) : `<p class="note">${esc(stage ? t("waitsFor", { stage: t(`stage_${stage}`) }) : t("stageOnIssue"))}</p>`}
+        <div class="ctrls">
+          ${group("screen", "gScreen", ids.map((id) => [id, auto(x && (x.id ?? x.screen) === id && x.title ? x.title : id)]), screen)}
+          ${group("view", "gView", [["before", esc(t("before"))], ["after", esc(t("after"))], ["side", esc(t("side"))]], view)}
+          ${group("state", "gState", states.map((s) => [s, esc(s)]), state)}
+          ${group("device", "gDevice", [["desktop", esc(t("desktop1280"))], ["phone", esc(t("phone390"))]], dev)}
+          ${group("in", "gLanguage", langs.map((l) => [l, esc(t(`lang_${l}`))]), plang)}
+          ${group("v", "gVersion", o.versions.map((x2) => [x2.v, `v${x2.v}${x2.line ? ` · ${auto(x2.line)}` : ""}`]), v)}
+        </div>
+        <div class="pair ${view === "side" ? "" : "one"}">${view === "side" ? figure("before") + figure("after") : figure(view)}</div>
+        <p class="note">${real ? `${esc(t("replaces"))} ${a(link(`/screens/${real.id}`), auto(screenName(real)))}` : x ? esc(t("aNewScreen")) : ""}</p>
+        ${x?.changes?.length ? `${h2(esc(t("changes")), x.changes.length)}<ol class="steps">${x.changes.map((c, i) => `<li><span class="n">${i + 1}</span><span><b dir="auto">${esc(c.where ?? "")}</b><span class="sub" dir="auto">${esc(c.what ?? "")}</span></span></li>`).join("")}</ol>` : ""}
         ${o.words ? markdown(o.words, `brain/orders/${o.n}/sketch.md`) : ""}`,
       after: (el) => {
-        wireTwo(el);
-        wire(el, "screen", (x) => choose({ screen: x }));
+        wireTwo(el, () => (o.version > 1 ? v : null));
+        for (const k of ["screen", "view", "state", "device", "in", "v"]) wire(el, k, (val) => choose({ [k]: val }));
       },
     };
   };
@@ -981,7 +1019,10 @@
         back: link("/db"),
         wide: true,
         body: `<section class="hero"><span class="eyebrow">${esc(tb.module ?? "")} · ${fileLink(tb.file)}</span><h2>${mono(parts[1])}</h2>${why?.about ? `<p dir="auto">${esc(why.about)}</p>` : ""}</section>
-          ${h2(esc(t("columns")), tb.columns.length)}<ol class="colist">${tb.columns.map((c) => `<li><span>${mono(c.name)}</span><span class="ty">${esc(c.type)}</span><span class="fl">${c.flags.map((x) => `<i>${x.startsWith("→ ") && db.tables[x.slice(2)] ? a(link(`/db/${x.slice(2)}`), esc(x)) : esc(x)}</i>`).join("")}</span>${why?.columns?.[c.name] ? `<span class="why" dir="auto">${inline(why.columns[c.name])}</span>` : `<span class="why warn">${esc(t("noNote"))}</span>`}</li>`).join("")}</ol>`,
+          ${h2(esc(t("columns")), tb.columns.length)}<ol class="colist">${tb.columns.map((c) => `<li><span>${mono(c.name)}</span><span class="ty">${esc(c.type)}</span><span class="fl">${c.flags.map((x) => `<i>${x.startsWith("→ ") && db.tables[x.slice(2)] ? a(link(`/db/${x.slice(2)}`), esc(x)) : esc(x)}</i>`).join("")}</span>${why?.columns?.[c.name] ? `<span class="why" dir="auto">${inline(why.columns[c.name])}</span>` : db.written ? `<span class="why warn">${esc(t("noNote"))}</span>` : ""}</li>`).join("")}</ol>
+          ${tb.policies?.length ? `${h2(esc(t("policies")), tb.policies.length)}<div class="chips">${tb.policies.map((x) => `<span class="chip">${mono(x)}</span>`).join("")}</div>` : ""}
+          ${tb.writers?.length ? `${h2(esc(t("writtenBy")), tb.writers.length)}<div class="chips">${tb.writers.map((x) => `<span class="chip">${mono(x)}</span>`).join("")}</div>` : ""}
+          ${tb.readers?.length ? `${h2(esc(t("readBy")), tb.readers.length)}<div class="chips">${tb.readers.map((x) => `<span class="chip">${mono(x)}</span>`).join("")}</div>` : ""}`,
       };
     }
     const words = (q.get("q") ?? "").toLowerCase();
@@ -989,7 +1030,7 @@
     const mods = [...new Set(shown.map((n) => db.tables[n].module ?? ""))];
     return {
       title: t("pageDb"),
-      body: `${notRead(db)}${db.about ? markdown(db.about) : ""}<input class="search" type="search" data-search value="${esc(q.get("q") ?? "")}" placeholder="${esc(t("searchTables"))}" aria-label="${esc(t("searchTables"))}">
+      body: `${notRead(db)}${db.written ? (db.about ? markdown(db.about) : "") : `<p class="note">${esc(t("noDbNotes"))}</p>`}<input class="search" type="search" data-search value="${esc(q.get("q") ?? "")}" placeholder="${esc(t("searchTables"))}" aria-label="${esc(t("searchTables"))}">
         ${mods.map((m) => `${h2(esc(m))}<div class="list">${shown.filter((n) => (db.tables[n].module ?? "") === m).map((n) => row(link(`/db/${n}`), mono(n), `<span class="note num">${esc(count(db.tables[n].columns.length, "columnOne", "columnMany"))}</span>`, esc(db.why[n]?.about ?? ""))).join("")}</div>`).join("") || empty("noTable")}`,
       after: (el) => {
         const s = $("[data-search]", el);
@@ -1016,13 +1057,18 @@
       return {
         title: key,
         back: link("/api"),
-        body: `<section class="hero"><span class="eyebrow">${esc(f.module)}</span><h2><span class="pill ${f.kind === "read" ? "rd" : "wr"}">${esc(t(`kind_${f.kind}`))}</span> ${mono(key)}</h2></section>
+        body: `<section class="hero"><span class="eyebrow">${esc(f.module)}</span><h2><span class="pill ${f.kind === "read" ? "rd" : "wr"}">${esc(t(`kind_${f.kind}`))}</span> ${mono(f.name ?? key)}</h2></section>
           <dl class="facts"><dt>${esc(t("whoCalls"))}</dt><dd>${f.roles.map((r) => `<span class="pill">${dot(r)} ${esc(roleName(r))}</span>`).join(" ")}</dd>
           <dt>${esc(t("aiMay"))}</dt><dd>${esc(t(f.ai ? "yes" : "no"))}</dd>
           <dt>${esc(t("file"))}</dt><dd>${fileLink(f.file)}</dd>
           <dt>${esc(t("rulesKept"))}</dt><dd>${f.rules.map(mono).join(" · ") || "—"}</dd>
           <dt>${esc(t("answers"))}</dt><dd>${f.answers.map((x) => `<span class="pill num">${x}</span>`).join(" ")}</dd>
-          <dt>${esc(t("tests"))}</dt><dd>${f.tests.length ? f.tests.map((x) => fileLink(x, mono(x.split("/").pop()))).join(" · ") : `<span class="pill warnpill">${esc(t("noTest"))}</span>`}</dd></dl>
+          <dt>${esc(t("tests"))}</dt><dd>${f.tests.length ? f.tests.map((x) => fileLink(x, mono(x.split("/").pop()))).join(" · ") : `<span class="pill warnpill">${esc(t("noTest"))}</span>`}</dd>
+          ${f.sql ? `<dt>${esc(t("sql"))}</dt><dd>${fileLink(f.sql)}</dd>` : ""}
+          ${f.writes?.length ? `<dt>${esc(t("writes"))}</dt><dd>${f.writes.map((x) => a(link(`/db/${x}`), `<span class="pill wr">${esc(x)}</span>`)).join(" ")}</dd>` : ""}
+          ${f.reads?.length ? `<dt>${esc(t("reads"))}</dt><dd>${f.reads.map((x) => a(link(`/db/${x}`), `<span class="pill rd">${esc(x)}</span>`)).join(" ")}</dd>` : ""}
+          ${f.calls?.length ? `<dt>${esc(t("calls"))}</dt><dd>${f.calls.map(mono).join(" · ")}</dd>` : ""}</dl>
+          ${f.about ? `<p class="note" dir="auto">${esc(f.about)}</p>` : ""}
           ${h2(esc(t("onScreens")), ss.length)}${ss.length ? `<div class="strip">${ss.map((s) => thumb(map, s, s.roles[0])).join("")}</div>` : empty("noScreenCalls")}`,
       };
     }
@@ -1117,7 +1163,7 @@
         back: link("/journeys"),
         wide: true,
         body: `<section class="hero"><span class="eyebrow">${dot(j.role)} ${esc(roleName(j.role))} · ${esc(count(j.steps.length, "stepOne", "stepMany"))}</span><h2 dir="auto">${esc(j.title)}</h2><div class="actions">${a(link("/map", { flow: j.id }), esc(t("seeOnMap")), "btn primary")}</div></section>
-          <ol class="steps">${j.steps.map((x) => `<li><span class="n">${x.n}</span><span>${dot(x.who)} ${esc(roleName(x.who))} · ${sc(x.screen) ? a(link(`/screens/${x.screen}`), auto(screenName(sc(x.screen)))) : mono(x.screen)}<span class="sub">${auto(x.element)}${x.feature ? ` · ${a(link("/api", { feature: x.feature }), mono(x.feature))}` : ""}${x.next && sc(x.next) ? ` · ${isRtl() ? "←" : "→"} ${a(link(`/screens/${x.next}`), auto(screenName(sc(x.next))))}` : ""}</span></span></li>`).join("")}</ol>`,
+          <ol class="steps">${j.steps.map((x) => `<li><span class="n">${x.n}</span><span>${dot(x.who)} ${esc(roleName(x.who))} · ${sc(x.screen) ? a(link(`/screens/${x.screen}`), auto(screenName(sc(x.screen)))) : auto(x.where ?? x.screen ?? "")}<span class="sub">${auto(x.element)}${x.feature ? ` · ${a(link("/api", { feature: x.feature }), mono(x.feature))}` : ""}${x.next && sc(x.next) ? ` · ${isRtl() ? "←" : "→"} ${a(link(`/screens/${x.next}`), auto(screenName(sc(x.next))))}` : ""}</span></span></li>`).join("")}</ol>`,
       };
     }
     const groups = [...new Set(map.journeys.map((j) => j.group))];
@@ -1243,7 +1289,7 @@
       .map(([d, p, k]) => `<button type="button" data-dev="${d}" aria-pressed="${device === d}" title="${esc(t(k))}" aria-label="${esc(t(k))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg></button>`)
       .join("");
     $("#langs").setAttribute("aria-label", t("language"));
-    $("#langs").innerHTML = SITE.languages.length > 1 ? SITE.languages.map((l) => `<button type="button" data-lang="${l}" lang="${l}" aria-pressed="${l === lang}">${esc(WORDS[l]?.[`lang_${l}`] ?? l)}</button>`).join("") : "";
+    $("#langs").innerHTML = pageLangs().length > 1 ? pageLangs().map((l) => `<button type="button" data-lang="${l}" lang="${l}" aria-pressed="${l === lang}">${esc(WORDS[l]?.[`lang_${l}`] ?? l)}</button>`).join("") : "";
     $("#tabs").setAttribute("aria-label", t("tabs"));
     $("#tabs").innerHTML = TABS.map(([p, k]) => `<a data-tab="${p}" href="${esc(link(`/${p}`))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[p]}"/></svg><span>${esc(t(k))}</span></a>`).join("");
     wire(document.body, "dev", (d) => {

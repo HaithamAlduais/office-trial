@@ -272,3 +272,12 @@ svg.edges{position:absolute;inset-block-start:0;left:0;overflow:visible;pointer-
 .sheet-head{display:flex;gap:8px;align-items:center}
 .sheet-head .btn{margin-inline-start:auto}
 @media (max-width:899px){.sheet{align-items:flex-end}.sheet-in{width:100%;height:auto;max-height:90%;border-radius:16px 16px 0 0}}
+
+/* an order's viewer: its switch groups wrap as rows; a long row scrolls inside itself, never the page */
+.ctrls{display:grid;gap:6px;margin:8px 0;min-width:0}
+.ctrls .grp{display:flex;gap:8px;align-items:center;min-width:0;max-width:100%}
+.ctrls .grp>.note{flex:none;min-width:64px}
+.ctrls .grp>.seg{flex:1 1 0;min-width:0;max-width:100%;overflow-x:auto;flex-wrap:nowrap}
+.pair.one{grid-template-columns:minmax(0,1fr)}
+.pair.one .pic.desktop{width:100%}
+.device.saved{max-width:100%}
