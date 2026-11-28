@@ -840,7 +840,7 @@
     const taskRow = (x) => {
       const o = os.find((y) => y.n === x.n);
       const pic = o && orderPic(o, null, "after");
-      return `<div class="row still"><span class="grow"><span class="line">${mono(`#${x.n}`)} ${auto(x.title)} ${x.stage ? label(x.stage) : `<span class="pill">–</span>`} ${prio(x.prio)}</span><span class="sub">${x.place ? `${esc(t("place", { n: x.place }))} · ` : ""}${x.assignees.map(esc).join(", ") || esc(t("nobody"))}${x.deadline ? ` · ${esc(t("due", { date: x.deadline }))}` : ""}${x.minutes ? ` · ${esc(t("minutes", { n: x.minutes }))}` : ""}${x.blockedBy ? ` · ${esc(t("blockedBy", { n: x.blockedBy }))}` : ""} · ${o ? a(link(`/orders/${x.n}`), esc(t("brainLink"))) : ""} ${ext(x.url, esc(t("onGitHub")))}</span></span>${pic ? `<img class="pic tiny" src="${esc(pic)}" alt="">` : ""}</div>`;
+      return `<div class="row still"><span class="grow"><span class="line">${mono(`#${x.n}`)} ${auto(x.title)} ${x.stage ? label(x.stage) : `<span class="pill">–</span>`} ${prio(x.prio)}</span><span class="sub">${x.place ? `${esc(t("place", { n: x.place }))} · ` : ""}${x.assignees.map(esc).join(", ") || esc(t("nobody"))}${x.deadline ? ` · ${esc(t("due", { date: x.deadline }))}` : ""}${x.minutes ? ` · ${esc(t("minutes", { n: x.minutes }))}` : ""}${x.blockedBy ? ` · ${esc(t("blockedBy", { n: x.blockedBy }))}` : ""} · ${[o ? a(link(`/orders/${x.n}`), esc(t("brainLink"))) : "", ext(x.url, esc(t("onGitHub")))].filter(Boolean).join(" · ")}</span></span>${pic ? `<img class="pic tiny" src="${esc(pic)}" alt="">` : ""}</div>`;
     };
     return {
       title: t("tabIssues"),
