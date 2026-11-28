@@ -1,7 +1,8 @@
 // The browser journeys: the built product (`npm run build` first), started here on a port of its own, with a new
-// store file and a signing key made for this run alone. /brain is served (BRAIN_ROUTE=on, as on the test site) and
+// store file and a signing key made for this run alone. /brain is served (BRAIN_ROUTE=1, as on the test site) and
 // reads a saved copy of made-up issues, so no journey asks GitHub. A second server, the same build with no setting, is
-// the live site: it must serve no /brain. Journeys in e2e/, and in e2e-base/ when the gate puts the base branch's
+// the live site: it must serve no /brain, though the Brain's data is there beside it (the first server writes it, with
+// brain generate --data, just before it starts: a build without the setting holds none). Journeys in e2e/, and in e2e-base/ when the gate puts the base branch's
 // copies there (office/gate/checks.mjs).
 import { defineConfig, devices } from "@playwright/test";
 import { mkdtempSync } from "node:fs";
@@ -30,14 +31,14 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {
-      command: start(port),
+      command: `node ../brain-ui/brain.mjs generate --data && ${start(port)}`,
       url: `http://127.0.0.1:${port}/design`,
       reuseExistingServer: false,
       timeout: 120_000,
       env: {
         INBOX_FILE: join(mkdtempSync(join(tmpdir(), "inbox-e2e-")), "inbox.json"),
         SESSION_SECRET: randomBytes(32).toString("hex"),
-        BRAIN_ROUTE: "on",
+        BRAIN_ROUTE: "1",
         BRAIN_ISSUES_FILE: join(process.cwd(), "e2e", "fixtures", "issues.json"),
       },
     },

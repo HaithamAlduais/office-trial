@@ -8,12 +8,14 @@
     "node": ">=24"
   },
   "scripts": {
+    "predev": "node ../brain-ui/brain.mjs generate --data",
     "dev": "next dev",
+    "prebuild": "node ../brain-ui/brain.mjs generate",
     "build": "next build",
     "start": "next start",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --test \"tests/**/*.test.ts\"",
+    "test": "node --test \"tests/**/*.test.ts\" \"../brain-ui/*.test.mjs\"",
     "e2e": "playwright test",
     "checks": "node ../office/gate/checks.mjs",
     "brain": "node --test \"tests/brain-*.test.ts\""

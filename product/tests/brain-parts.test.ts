@@ -6,9 +6,9 @@ import { join } from "node:path";
 import { brainOn, inside } from "../lib/brain/place.ts";
 import { doableNow, needsHuman, taskOf } from "../lib/brain/issues.ts";
 import { listOrders, pictureOf, problemsOfSketch } from "../lib/brain/orders.ts";
-import { readMap, screenKeys } from "../lib/brain/map.ts";
+import { screenKeys } from "../lib/brain/map.ts";
 
-test("the switch: /brain is served locally and where BRAIN_ROUTE is on; a production build without it serves none", () => {
+test("the switch: /brain is served locally and where BRAIN_ROUTE is 1; a production build without it serves none", () => {
   const env = process.env as Record<string, string | undefined>;
   const before = { node: env.NODE_ENV, route: env.BRAIN_ROUTE };
   try {
@@ -19,7 +19,9 @@ test("the switch: /brain is served locally and where BRAIN_ROUTE is on; a produc
       ["production", undefined, false],
       ["production", "off", false],
       ["production", "yes", false],
-      ["production", "on", true],
+      ["production", "on", false],
+      ["production", "true", false],
+      ["production", "1", true],
     ] as const) {
       if (node === undefined) delete env.NODE_ENV;
       else env.NODE_ENV = node;
@@ -77,7 +79,7 @@ test("tasks: «can be done now» is ready, open and blocked by nothing, by prior
 });
 
 test("orders: every order's sketch can be drawn, and its pictures are named <screenId>.<state>.<before|after>.<390|1280>.<lang>.png", () => {
-  const orders = listOrders(screenKeys(readMap()));
+  const orders = listOrders(screenKeys());
   for (const o of orders) {
     assert.deepEqual(o.problems, [], `brain/orders/${o.n}`);
     for (const p of o.pictures) {
@@ -91,7 +93,7 @@ test("orders: every order's sketch can be drawn, and its pictures are named <scr
 });
 
 test("orders: a sketch that cannot be drawn says why", () => {
-  const screens = screenKeys(readMap());
+  const screens = screenKeys();
   const ok = { issue: 9, version: 1, title: { en: "A title", ar: "عنوان" }, kind: "note", note: { before: "Before.", after: "After." } };
   assert.deepEqual(problemsOfSketch(ok, 9, screens), []);
   assert.match(problemsOfSketch({ ...ok, issue: 8 }, 9, screens).join(), /its issue is 8, in the folder of 9/);

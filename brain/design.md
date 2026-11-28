@@ -1,6 +1,6 @@
 # The design system of «Feedback inbox»
 
-It is the product's own, with no outside kit. You can see it on one page, `/design`.
+It is the product's own, with no outside kit. You can see it on one page, `/design`. Kit index: `product/components/ui.tsx`.
 
 ## Tokens
 
@@ -41,4 +41,4 @@ They are in `product/components/ui.tsx`. A screen is made of these parts and add
 1. Use the five parts and the tokens; add no colour and no physical side.
 2. Put every word in `lib/words.ts`, in both languages.
 3. Show every state the route can answer (loading, sign in first, refused, not found, error, empty) as well as the content.
-4. Add itself to `brain/map.json`: its route, its names, who may use it, what it reads and writes, and its states. `product/tests/map.test.ts` fails until it does.
+4. Give the Brain what the router cannot say: its names, who may open it, its module and its states, in `product/lib/brain/readers/screens.ts`; its steps in `brain/journeys.md`. Then run `node brain-ui/brain.mjs generate`: `office/brain` fails until `brain/map.json` holds it.

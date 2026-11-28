@@ -1,8 +1,9 @@
 import type { NextConfig } from "next";
 import { join } from "node:path";
 
-// The Brain (/brain) reads the repository beside the product at run time: brain/, the product's own source files and
-// the markdown files. A hosted test site must carry them, so they are traced into the build from the repository's root.
+// The Brain (/brain) serves, at run time, its bundle (brain-ui/ at the repository's root), the pages' data that brain
+// generate wrote before the build (.brain/data/), the pictures under brain/, and, for an order's sketch frame, the
+// orders and the map. A hosted test site must carry them, so they are traced into the build from the repository's root.
 const repo = join(process.cwd(), "..");
 
 const config: NextConfig = {
@@ -11,7 +12,7 @@ const config: NextConfig = {
   outputFileTracingRoot: repo,
   turbopack: { root: repo },
   outputFileTracingIncludes: {
-    "/brain/**": ["../brain/**/*", "../**/*.md", "./app/**/*.{ts,tsx}", "./lib/**/*.ts"],
+    "/brain/**": ["../brain-ui/*", "./.brain/data/*", "../brain/map.json", "../brain/shots/*", "../brain/orders/**/*"],
   },
 };
 
