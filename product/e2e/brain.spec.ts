@@ -116,7 +116,9 @@ test("Arabic is right to left and dark stays dark: the words come from the bundl
   await expect(page).toHaveURL(/lang=en/);
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   // the theme cycles auto → light → dark, and is applied before the first paint on the next page
-  for (const _ of [1, 2]) await page.locator("#theme").click();
+  await page.locator("#theme").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.locator("#theme").click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.goto("/brain/roles");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
