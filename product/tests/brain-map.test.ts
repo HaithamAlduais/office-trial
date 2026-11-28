@@ -29,6 +29,10 @@ test("map against routes: a page the map lacks, a screen the app lacks, a route 
   assert.match(mapDrift(map, screens, routes.filter((r) => r.call !== "POST /api/sign-out")).join("\n"), /the map's route POST \/api\/sign-out is not in the app/);
   const badRole = { ...map, screens: map.screens.map((s) => (s.id === "inbox" ? { ...s, roles: [...s.roles, "owner"] } : s)) };
   assert.match(mapDrift(badRole, screens, routes).join("\n"), /names a role «owner»/);
+  const noArabic = { ...map, screens: map.screens.map((s) => (s.id === "inbox" ? { ...s, states: [...s.states, { id: "late", en: "late", ar: "late" }] } : s)) };
+  assert.match(mapDrift(noArabic, screens, routes).join("\n"), /«inbox»'s state «late» wants its English and its Arabic/);
+  const twice = { ...map, screens: map.screens.map((s) => (s.id === "inbox" ? { ...s, states: [...s.states, s.states[0]] } : s)) };
+  assert.match(mapDrift(twice, screens, routes).join("\n"), /has a state «loading» whose id is not one of its own/);
 });
 
 test("map: every screen's names are the product's own words, and its roles, devices and states are said", () => {

@@ -49,18 +49,20 @@ Priority is one label from `prio:1` (first) to `prio:4`; none counts as 3. «Bef
 
 ## The checks
 
-One command runs all six, from `product/`: `npm run checks`.
+One command runs them all, from `product/`: `npm run checks`. It prints one line a check, `office/<check>: passed|failed|blocked <words>`.
 
-| Check | What it runs |
+| Status | What it runs |
 |---|---|
-| `lint` | ESLint with no warning, and again by the base branch's rules when they differ |
-| `types` | Next's route types, then `tsc` |
-| `unit` | the four rules, each asked of its route; the Brain's checks (map against routes, data against schema); the office's own tests |
-| `journeys` | the production build, and the journeys in a real browser |
-| `secret-scan` | the base branch's scanner over the lines the pull request adds |
-| `text-scan` | the same scanner over the pull request's title and text |
+| `office/lint` | ESLint with no warning, and again by the base branch's rules when they differ |
+| `office/types` | Next's route types, then `tsc` |
+| `office/unit` | the four rules, each asked of its route; the Brain's checks; the office's own tests |
+| `office/journeys` | the production build, and the journeys in a real browser |
+| `office/brain` | the Brain agrees with the code: the map against the routes, the data's notes against the schema, every order's sketch drawable (`npm run brain`) |
+| `office/secret-scan` | the base branch's scanner over the lines the pull request adds |
+| `office/text-scan` | the same scanner over the pull request's title and text (only when it has them: `--pr <n>`) |
+| `office/verdict` | the checking role's own yes or no: `npm run checks -- --verdict yes|no --pr <n> --say "<why>"`; for a sketch alone, `--verdict sketch` posts «sketch: no build» only when the pull request touches nothing but `brain/orders/<n>/` |
 
-Where the base branch holds a check, its own copy runs too. **GitHub runs no job on this account today, and the gate does not depend on it.** The checking role runs `npm run checks -- --pr <n> --post` from a clean checkout of the head, which posts each result on the commit as a status under its own name (`brain/skills/run-the-checks.md`). The workflows in `.github/workflows/` run the same command whenever GitHub runs them.
+Where the base branch holds a check, its own copy runs too. **GitHub runs no job on this account today, and the gate does not depend on it.** The checking role runs `npm run checks -- --pr <n> --post` from a clean checkout of the head. That posts each result on the commit as a status under its `office/…` name: `success`, `failure`, or `error` when a check could not run (`brain/skills/run-the-checks.md`). The workflows in `.github/workflows/` run the same command, each job under its plain name, whenever GitHub runs them; the rules require the `office/…` names alone.
 
 ## Where things are
 

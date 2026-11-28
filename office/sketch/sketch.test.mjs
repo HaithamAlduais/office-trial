@@ -9,13 +9,13 @@ const screens = {
   version: 2,
   title: { en: "Counts in the inbox", ar: "الأعداد في الوارد" },
   kind: "screens",
-  screens: [{ screen: "inbox", say: { en: "Three badges.", ar: "ثلاث شارات." }, today: [], sketch: [] }],
+  screens: [{ screen: "inbox", state: "list", say: { en: "Three badges.", ar: "ثلاث شارات." }, today: [], sketch: [] }],
 };
 
 test("sketch: a sketch of screens has eight pictures a screen; a note has none", () => {
   const names = pictureNames(screens).map((p) => p.file);
   assert.equal(names.length, 8);
-  assert.ok(names.includes("0-today-phone-en.png") && names.includes("0-sketch-desktop-ar.png"));
+  assert.ok(names.includes("inbox.list.before.390.en.png") && names.includes("inbox.list.after.1280.ar.png"), names.join(" "));
   assert.deepEqual(pictureNames({ ...screens, kind: "note", screens: undefined }), []);
 });
 

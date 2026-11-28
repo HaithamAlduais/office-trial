@@ -16,7 +16,7 @@ export type Screen = {
   devices: string[];
   reads: string[];
   writes: string[];
-  states: string[];
+  states: { id: string; en: string; ar: string }[];
 };
 export type Flow = { id: string; names: Names; screens: string[]; journey: string };
 export type Route = { call: string; file: string; who: string[]; rules: number[]; answers: Record<string, string> };
@@ -37,6 +37,9 @@ export const readMap = (): ProductMap => {
 };
 
 const slashed = (p: string) => p.split(sep).join("/");
+
+/** Each screen of the map with its states' ids: what a sketch's screen and state are held to. */
+export const screenKeys = (map: ProductMap): { id: string; states: string[] }[] => map.screens.map((s) => ({ id: s.id, states: s.states.map((x) => x.id) }));
 
 /** The app's screens, by its page files: the route each one serves. The Brain's own pages are not screens. */
 export function realScreens(): { route: string; file: string }[] {
@@ -79,6 +82,12 @@ export function mapDrift(map: ProductMap = readMap(), screens = realScreens(), r
     for (const f of s.flows) if (!map.flows.some((x) => x.id === f)) out.push(`the screen «${s.id}» names a flow «${f}» the map does not have`);
     if (!modules.has(s.module)) out.push(`the screen «${s.id}» names a module «${s.module}» the product does not have`);
     for (const c of [...s.reads, ...s.writes]) if (!map.routes.some((r) => r.call === c)) out.push(`the screen «${s.id}» names ${c}, which is no route of the map`);
+    const seen = new Set<string>();
+    for (const st of s.states) {
+      if (!/^[a-z0-9-]+$/.test(st.id) || seen.has(st.id)) out.push(`the screen «${s.id}» has a state «${st.id}» whose id is not one of its own (small letters, digits and «-», once each)`);
+      seen.add(st.id);
+      if (!st.en?.trim() || !/[\u0600-\u06FF]/.test(st.ar ?? "")) out.push(`the screen «${s.id}»'s state «${st.id}» wants its English and its Arabic`);
+    }
   }
   return out;
 }

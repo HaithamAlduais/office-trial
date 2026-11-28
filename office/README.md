@@ -6,13 +6,17 @@ Each part is one file with no package and no import from the product, so the gat
 
 ## The gate: `gate/checks.mjs`
 
-The six checks as one command: lint · types · unit · journeys · secret-scan · text-scan.
+The checks as one command: lint · types · unit · journeys · brain · secret-scan · text-scan. It prints one line a check, `office/<check>: passed|failed|blocked <words>`.
 
 ```
-npm run checks                          # from product/: all six
-npm run checks -- unit lint             # some of them
-npm run checks -- --pr 12 --post        # the checking role: each result posted on the head as a commit status
+npm run checks                                      # from product/: all of them (text-scan only with words to scan)
+npm run checks -- unit lint                         # some of them
+npm run checks -- --pr 12 --post                    # the checking role: each result posted on the head as office/<check>
+npm run checks -- --verdict yes --pr 12 --say "…"   # the checking role's verdict, posted as office/verdict
+npm run checks -- --verdict sketch --pr 12          # «sketch: no build», only for a pull request inside brain/orders/<n>/
 ```
+
+A status is `success`, `failure`, or `error` for a check that could not run. The workflows' jobs keep their plain names; the rules require the `office/…` names.
 
 Where the base branch holds a check, its own copy runs too: a unit test, a journey, the lint rules, the scanner, and this runner itself when a pull request changes it. That is decided by git's object ids. With `--post`, it refuses a tree with changes and a head that is not the pull request's. The workflows in `.github/workflows/` call the same command.
 
@@ -31,7 +35,7 @@ It was lifted from the idea and the looks of the Brain's door. One change from t
 
 It photographs an order's sketch (`brain/orders/<issue>/sketch.json`) as the product's own front end draws it, with made-up data:
 - at phone and desktop width, in English and Arabic, beside what is there today;
-- into `brain/orders/<issue>/pictures/`.
+- into `brain/orders/<issue>/pictures/`, named `<screenId>.<state>.<before|after>.<390|1280>.<lang>.png`.
 
 It prints the issue's comment: the Brain link and the pictures. It starts the built product on a free port of its own and ends it.
 

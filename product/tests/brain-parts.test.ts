@@ -5,8 +5,8 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { brainOn, inside } from "../lib/brain/place.ts";
 import { doableNow, needsHuman, taskOf } from "../lib/brain/issues.ts";
-import { listOrders, problemsOfSketch } from "../lib/brain/orders.ts";
-import { readMap } from "../lib/brain/map.ts";
+import { listOrders, pictureOf, problemsOfSketch } from "../lib/brain/orders.ts";
+import { readMap, screenKeys } from "../lib/brain/map.ts";
 
 test("the switch: /brain is served locally and where BRAIN_ROUTE is on; a production build without it serves none", () => {
   const env = process.env as Record<string, string | undefined>;
@@ -76,27 +76,38 @@ test("tasks: «can be done now» is ready, open and blocked by nothing, by prior
   assert.deepEqual(needsHuman(tasks).map((t) => t.number), [6]);
 });
 
-test("orders: every order's sketch can be drawn, and its pictures are named by screen, kind, device and language", () => {
-  const screens = readMap().screens.map((s) => s.id);
-  const orders = listOrders(screens);
+test("orders: every order's sketch can be drawn, and its pictures are named <screenId>.<state>.<before|after>.<390|1280>.<lang>.png", () => {
+  const orders = listOrders(screenKeys(readMap()));
   for (const o of orders) {
     assert.deepEqual(o.problems, [], `brain/orders/${o.n}`);
-    for (const p of o.pictures) assert.match(p, /^\d+-(today|sketch)-(phone|desktop)-(en|ar)\.png$/, `brain/orders/${o.n}/pictures/${p}`);
+    for (const p of o.pictures) {
+      const x = pictureOf(p);
+      assert.ok(x, `brain/orders/${o.n}/pictures/${p} is no picture's name`);
+      assert.ok(o.sketch?.screens?.some((s) => s.screen === x.screen && s.state === x.state), `brain/orders/${o.n}/pictures/${p}: no such screen and state in the sketch`);
+    }
   }
   const folders = readdirSync(join(import.meta.dirname, "..", "..", "brain", "orders")).filter((f) => /^\d+$/.test(f));
   assert.equal(orders.length, folders.length, "every folder of an order is read");
 });
 
 test("orders: a sketch that cannot be drawn says why", () => {
-  const screens = readMap().screens.map((s) => s.id);
+  const screens = screenKeys(readMap());
   const ok = { issue: 9, version: 1, title: { en: "A title", ar: "عنوان" }, kind: "note", note: { before: "Before.", after: "After." } };
   assert.deepEqual(problemsOfSketch(ok, 9, screens), []);
   assert.match(problemsOfSketch({ ...ok, issue: 8 }, 9, screens).join(), /its issue is 8, in the folder of 9/);
   assert.match(problemsOfSketch({ ...ok, title: { en: "A title", ar: "only English" } }, 9, screens).join(), /its English and its Arabic/);
-  const screen = (nodes: unknown[]) => ({ ...ok, kind: "screens", note: undefined, screens: [{ screen: "inbox", today: [], sketch: nodes }] });
+  const screen = (nodes: unknown[]) => ({ ...ok, kind: "screens", note: undefined, screens: [{ screen: "inbox", state: "list", today: [], sketch: nodes }] });
   assert.deepEqual(problemsOfSketch(screen([{ part: "Card", title: { word: "inboxTitle" }, children: [{ part: "Badge", state: "new", text: "3" }] }]), 9, screens), []);
   assert.match(problemsOfSketch(screen([{ part: "Script", text: "x" }]), 9, screens).join(), /no part «Script»/);
   assert.match(problemsOfSketch(screen([{ part: "Text", text: { word: "noSuchWord" } }]), 9, screens).join(), /no word «noSuchWord»/);
   assert.match(problemsOfSketch(screen([{ view: "InboxList", items: [{ id: "x" }] }]), 9, screens).join(), /items\[0\]: «what» is missing/);
   assert.match(problemsOfSketch({ ...screen([]), screens: [{ screen: "nowhere", today: [], sketch: [] }] }, 9, screens).join(), /no screen «nowhere» in the map/);
+  assert.match(problemsOfSketch({ ...screen([]), screens: [{ screen: "inbox", state: "full", today: [], sketch: [] }] }, 9, screens).join(), /the screen «inbox» has no state «full» \(its states: loading, /);
+  assert.match(problemsOfSketch({ ...screen([]), screens: [{ screen: "inbox", today: [], sketch: [] }] }, 9, screens).join(), /has no state «undefined»/);
+});
+
+test("a picture's name: <screenId>.<state>.<before|after>.<390|1280>.<lang>.png, and nothing else", () => {
+  assert.deepEqual(pictureOf("inbox.list.after.390.ar.png"), { screen: "inbox", state: "list", when: "after", width: 390, lang: "ar" });
+  assert.deepEqual(pictureOf("sign-in.signed-out.before.1280.en.png"), { screen: "sign-in", state: "signed-out", when: "before", width: 1280, lang: "en" });
+  for (const bad of ["0-today-phone-en.png", "inbox.list.after.400.ar.png", "inbox.list.later.390.ar.png", "inbox.list.after.390.ar.jpg", "Inbox.list.after.390.ar.png"]) assert.equal(pictureOf(bad), null, bad);
 });

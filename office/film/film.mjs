@@ -6,11 +6,24 @@
 //
 //   node office/film/film.mjs [--out <folder>] [--build]
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { isAbsolute, join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /** The journeys of a Playwright JSON report: each title, its result and its video, as paths from `base`. */
+
+/** Where the product's app is in the repository: brain/office.json's «app» («.» for the root), by default «product».
+ *  A path that would leave the repository is not taken. */
+export function appFolder(root) {
+  try {
+    const app = JSON.parse(readFileSync(join(root, "brain", "office.json"), "utf8")).app;
+    if (typeof app === "string" && app.trim() && !isAbsolute(app) && !app.split(/[\\/]/).includes("..")) return app.trim();
+  } catch {
+    // no office.json, or not JSON: the default
+  }
+  return "product";
+}
+
 export function journeysOf(report, base) {
   const out = [];
   const visit = (suite, file) => {
@@ -40,7 +53,7 @@ export function main(argv, { cwd = process.cwd() } = {}) {
   const sha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
   const at = argv.indexOf("--out");
   const out = join(at >= 0 ? argv[at + 1] : join(root, "film"), sha.slice(0, 12));
-  const product = join(root, "product");
+  const product = join(root, appFolder(root));
   const shell = process.platform === "win32";
   const npm = (args) => spawnSync(shell ? ["npm", ...args].join(" ") : "npm", shell ? [] : args, { cwd: product, shell, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, env: { ...process.env, FILM_DIR: join(out, "journeys") } });
   if (argv.includes("--build") || !existsSync(join(product, ".next", "BUILD_ID"))) {

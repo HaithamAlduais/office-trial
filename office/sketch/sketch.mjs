@@ -13,19 +13,38 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
-export const DEVICES = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 900 } };
+
+/** Where the product's app is in the repository: brain/office.json's «app» («.» for the root), by default «product».
+ *  A path that would leave the repository is not taken. */
+export function appFolder(root) {
+  try {
+    const app = JSON.parse(readFileSync(join(root, "brain", "office.json"), "utf8")).app;
+    if (typeof app === "string" && app.trim() && !isAbsolute(app) && !app.split(/[\\/]/).includes("..")) return app.trim();
+  } catch {
+    // no office.json, or not JSON: the default
+  }
+  return "product";
+}
+
+/** The two sizes of every picture: 390×844 (a phone) and 1280×900 (a desktop). */
+export const SIZES = { 390: { width: 390, height: 844 }, 1280: { width: 1280, height: 900 } };
 export const LANGS = ["en", "ar"];
 
-/** The pictures of a sketch of screens, by name: <screen>-<today|sketch>-<device>-<lang>.png. */
+/** The pictures of a sketch of screens, by name: <screenId>.<state>.<before|after>.<390|1280>.<lang>.png («before» is
+ *  what the screen draws today; «after» is the sketch). */
 export function pictureNames(sketch) {
   if (sketch.kind !== "screens") return [];
   const out = [];
   (sketch.screens ?? []).forEach((_, i) => {
-    for (const which of ["today", "sketch"]) for (const device of Object.keys(DEVICES)) for (const lang of LANGS) out.push({ file: `${i}-${which}-${device}-${lang}.png`, screen: i, which, device, lang });
+    const s = sketch.screens[i];
+    for (const which of ["today", "sketch"]) {
+      const when = which === "today" ? "before" : "after";
+      for (const width of Object.keys(SIZES)) for (const lang of LANGS) out.push({ file: `${s.screen}.${s.state}.${when}.${width}.${lang}.png`, screen: i, which, width, lang });
+    }
   });
   return out;
 }
@@ -45,7 +64,7 @@ export function commentFor(sketch, { repo, testBranch, testSite }) {
       lines.push(`**${screen.screen}**: ${said(screen.say, "en")}`, "");
       for (const lang of LANGS) {
         lines.push(`| ${lang === "en" ? "English" : "العربية"} | Today | The sketch |`, "|---|---|---|");
-        for (const device of Object.keys(DEVICES)) lines.push(`| ${device} | ![today](${raw(`${i}-today-${device}-${lang}.png`)}) | ![sketch](${raw(`${i}-sketch-${device}-${lang}.png`)}) |`);
+        for (const width of Object.keys(SIZES)) lines.push(`| ${width} | ![before](${raw(`${screen.screen}.${screen.state}.before.${width}.${lang}.png`)}) | ![after](${raw(`${screen.screen}.${screen.state}.after.${width}.${lang}.png`)}) |`);
         lines.push("");
       }
     });
@@ -89,7 +108,7 @@ export async function main(argv, { cwd = process.cwd() } = {}) {
   const at = argv.indexOf("--comment");
   const commentFile = at >= 0 ? argv[at + 1] : "";
   const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8" }).trim();
-  const product = join(root, "product");
+  const product = join(root, appFolder(root));
   const folder = join(root, "brain", "orders", String(n));
   const sketch = JSON.parse(readFileSync(join(folder, "sketch.json"), "utf8"));
   const office = JSON.parse(readFileSync(join(root, "brain", "office.json"), "utf8"));
@@ -110,7 +129,7 @@ export async function main(argv, { cwd = process.cwd() } = {}) {
       rmSync(join(folder, "pictures"), { recursive: true, force: true });
       mkdirSync(join(folder, "pictures"), { recursive: true });
       for (const p of names) {
-        const context = await browser.newContext({ viewport: DEVICES[p.device], deviceScaleFactor: 1 });
+        const context = await browser.newContext({ viewport: SIZES[p.width], deviceScaleFactor: 1 });
         await context.addCookies([{ name: "inbox_lang", value: p.lang, url: `http://127.0.0.1:${port}` }]);
         const page = await context.newPage();
         const errors = [];
