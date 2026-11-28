@@ -286,10 +286,17 @@ function orderPage({ w, lang, slug }: Ctx, map: ProductMap): BrainPage | null {
   }
   (s?.screens ?? []).forEach((screen, i) => {
     const name = map.screens.find((x) => x.id === screen.screen)?.names[lang] ?? screen.screen;
-    const pictures = order.pictures.filter((p) => {
+    // today before the sketch, the phone before the desktop
+    const rank = (p: string) => {
       const x = pictureOf(p);
-      return x !== null && x.screen === screen.screen && x.state === screen.state && x.lang === lang;
-    });
+      return x ? (x.when === "before" ? 0 : 2) + (x.width === 390 ? 0 : 1) : 9;
+    };
+    const pictures = order.pictures
+      .filter((p) => {
+        const x = pictureOf(p);
+        return x !== null && x.screen === screen.screen && x.state === screen.state && x.lang === lang;
+      })
+      .sort((a, b) => rank(a) - rank(b));
     blocks.push({
       kind: "section",
       title: name,
