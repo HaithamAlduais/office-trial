@@ -3,14 +3,17 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /** /brain is served on a developer's machine and on the test site; a production build serves it only when the
- *  setting BRAIN_ROUTE is «on» (the test site sets it; the live site does not). */
-export const brainOn = (): boolean => process.env.BRAIN_ROUTE === "on" || process.env.NODE_ENV !== "production";
+ *  setting BRAIN_ROUTE is 1 (the test site sets it; the live site does not). */
+export const brainOn = (): boolean => process.env.BRAIN_ROUTE === "1" || process.env.NODE_ENV !== "production";
 
 /** The repository's root: BRAIN_REPO_DIR, else the folder above the product. */
 // (the files the Brain reads are named for the build in next.config.ts, outputFileTracingIncludes: not the whole project)
 export const repoDir = (): string => resolve(/* turbopackIgnore: true */ process.env.BRAIN_REPO_DIR || join(/* turbopackIgnore: true */ process.cwd(), ".."));
 export const productDir = (): string => join(repoDir(), "product");
 export const brainDir = (): string => join(repoDir(), "brain");
+/** The Brain's bundle (brain-ui/, vendored at the root) and the pages' data that brain generate wrote. */
+export const bundleDir = (): string => join(repoDir(), "brain-ui");
+export const dataDir = (): string => join(productDir(), ".brain", "data");
 
 /** A path under `root`, or null when `rel` would leave it. */
 export function inside(root: string, rel: string): string | null {

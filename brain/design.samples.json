@@ -1,0 +1,7 @@
+[
+  { "part": "button", "covers": ["Button"], "journey": "Every press: Send, Accept, Close, Sign in as …" },
+  { "part": "card", "covers": ["Card"], "journey": "One thing: the form, an item, a person of the sign-in" },
+  { "part": "field", "covers": ["Field"], "journey": "Each question of the form on «Send feedback»" },
+  { "part": "badge", "covers": ["Badge"], "journey": "An item's state, in the inbox and on its page" },
+  { "part": "page-header", "covers": ["PageHeader"], "journey": "The title of every screen" }
+]

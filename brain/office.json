@@ -1,6 +1,8 @@
 {
-  "about": "The office's settings for this product: its repository, the branch work lands on, and its test site (none yet: the hosted test version is a later step). The Brain's pages and the office's programs read this file.",
+  "about": "The office's settings for this product: its repository, the branch work lands on, its test site (none yet: the hosted test version is a later step), its app's folder, and where the app's readers for the Brain are. The Brain's pages and the office's programs read this file.",
   "repo": "HaithamAlduais/office-trial",
   "testBranch": "test",
-  "testSite": ""
+  "testSite": "",
+  "app": "product",
+  "readers": "product/lib/brain/readers"
 }

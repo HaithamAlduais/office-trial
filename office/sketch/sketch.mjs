@@ -6,7 +6,7 @@
 //
 //   node office/sketch/sketch.mjs <issue> [--comment <file>] [--build]
 //
-// It starts the built product on a free port of its own (BRAIN_ROUTE=on, a store of its own, GitHub not asked) and
+// It starts the built product on a free port of its own (BRAIN_ROUTE=1, a store of its own, GitHub not asked) and
 // ends it, however it ends. `--build` builds first; without it, a product never built is built.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -87,7 +87,7 @@ function freePort() {
 function startProduct(product, port) {
   const server = spawn(process.execPath, [join(product, "node_modules", "next", "dist", "bin", "next"), "start", "--port", String(port), "--hostname", "127.0.0.1"], {
     cwd: product,
-    env: { ...process.env, BRAIN_ROUTE: "on", BRAIN_OFFLINE: "1", INBOX_FILE: join(mkdtempSync(join(tmpdir(), "office-sketch-")), "inbox.json"), SESSION_SECRET: randomBytes(32).toString("hex") },
+    env: { ...process.env, BRAIN_ROUTE: "1", BRAIN_OFFLINE: "1", INBOX_FILE: join(mkdtempSync(join(tmpdir(), "office-sketch-")), "inbox.json"), SESSION_SECRET: randomBytes(32).toString("hex") },
     stdio: ["ignore", "pipe", "pipe"],
   });
   const ready = new Promise((resolve, reject) => {
