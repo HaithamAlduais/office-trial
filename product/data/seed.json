@@ -1,0 +1,44 @@
+{
+  "items": [
+    {
+      "id": "seed-0001",
+      "what": "The Send button stayed grey after I wrote my message, until I clicked outside the box.",
+      "screen": "send",
+      "contact": null,
+      "state": "new",
+      "at": "2026-11-20T09:12:00.000Z",
+      "by": "maya",
+      "history": []
+    },
+    {
+      "id": "seed-0002",
+      "what": "في شاشة الوارد لا أعرف أي الملاحظات قرأتُها من قبل.",
+      "screen": "inbox",
+      "contact": "made-up-member@example.com",
+      "state": "accepted",
+      "at": "2026-11-21T14:30:00.000Z",
+      "by": "karim",
+      "history": [{ "state": "accepted", "by": "lena", "at": "2026-11-22T08:05:00.000Z" }]
+    },
+    {
+      "id": "seed-0003",
+      "what": "The page header overlaps the language switch on a small phone.",
+      "screen": "other",
+      "contact": null,
+      "state": "closed",
+      "at": "2026-11-22T17:45:00.000Z",
+      "by": null,
+      "history": [{ "state": "closed", "by": "lena", "at": "2026-11-23T10:00:00.000Z" }]
+    },
+    {
+      "id": "seed-0004",
+      "what": "أرسلت ملاحظة ولم يظهر لي ما يؤكد وصولها.",
+      "screen": "send",
+      "contact": null,
+      "state": "new",
+      "at": "2026-11-24T11:20:00.000Z",
+      "by": null,
+      "history": []
+    }
+  ]
+}
