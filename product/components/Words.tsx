@@ -10,8 +10,3 @@ export function WordsProvider({ lang, children }: { lang: Lang; children: ReactN
 }
 
 export const useWords = () => useContext(WordsContext);
-
-/** A date and time in the page's language. */
-export function when(at: string, lang: Lang): string {
-  return new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" }).format(new Date(at));
-}

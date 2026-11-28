@@ -3,6 +3,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Feedback } from "./feedback.ts";
+import { problemsOf } from "./schema.ts";
 
 export interface FeedbackStore {
   /** Every item, newest first. */
@@ -17,6 +18,16 @@ export interface FeedbackStore {
 type Shape = { items: Feedback[] };
 
 const RETRIES = 5;
+
+/** The rows, each held to the schema (lib/schema.ts): a store that holds a wrong row says so and is not used. */
+function checked(data: Shape, file: string): Shape {
+  if (!data || !Array.isArray(data.items)) throw new Error(`${file} holds no list of items`);
+  data.items.forEach((item, n) => {
+    const wrong = problemsOf("feedback", item);
+    if (wrong.length) throw new Error(`${file}, item ${n + 1}: ${wrong.join("; ")}`);
+  });
+  return data;
+}
 
 // One queue per file for the whole process: route modules may be loaded more than once, the file is one.
 const queues = ((globalThis as { __inboxQueues?: Map<string, Promise<unknown>> }).__inboxQueues ??= new Map());
@@ -46,15 +57,16 @@ let written = 0;
 export function fileStore(file: string, seedFile?: string): FeedbackStore {
   async function read(): Promise<Shape> {
     try {
-      return JSON.parse(await readFile(file, "utf8")) as Shape;
+      return checked(JSON.parse(await readFile(file, "utf8")) as Shape, file);
     } catch (error) {
       if ((error as { code?: string }).code !== "ENOENT") throw error;
-      const seed: Shape = seedFile ? (JSON.parse(await readFile(seedFile, "utf8")) as Shape) : { items: [] };
+      const seed: Shape = seedFile ? checked(JSON.parse(await readFile(seedFile, "utf8")) as Shape, seedFile) : { items: [] };
       await write(seed);
       return seed;
     }
   }
   async function write(data: Shape): Promise<void> {
+    checked(data, file);
     await mkdir(dirname(file), { recursive: true });
     const temp = `${file}.${process.pid}.${++written}.tmp`;
     await writeFile(temp, JSON.stringify(data, null, 2) + "\n", "utf8");

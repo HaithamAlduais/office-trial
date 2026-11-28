@@ -1,0 +1,49 @@
+{
+  "issue": 10,
+  "version": 1,
+  "title": { "en": "The inbox shows how many items are New, Accepted and Closed", "ar": "الوارد يعرض عدد الملاحظات الجديدة والمقبولة والمغلقة" },
+  "kind": "screens",
+  "screens": [
+    {
+      "screen": "inbox",
+      "say": {
+        "en": "At the top of the inbox, one line of three badges: how many items are New, Accepted and Closed. The list below stays as it is.",
+        "ar": "في أعلى الوارد سطر من ثلاث شارات: عدد الملاحظات الجديدة والمقبولة والمغلقة. وتبقى القائمة تحته كما هي."
+      },
+      "today": [
+        { "part": "PageHeader", "title": { "word": "inboxTitle" }, "lead": { "word": "inboxLead" } },
+        {
+          "view": "InboxList",
+          "items": [
+            { "id": "made-up-5", "what": "The language switch is hard to find on a phone.", "screen": "other", "contact": null, "state": "new", "at": "2026-11-27T16:40:00.000Z", "by": null, "history": [] },
+            { "id": "made-up-4", "what": "أريد أن أعرف متى قُرئت ملاحظتي.", "screen": "send", "contact": null, "state": "new", "at": "2026-11-27T09:15:00.000Z", "by": "maya", "history": [] },
+            { "id": "made-up-3", "what": "The Close button looks like the Accept button.", "screen": "item", "contact": null, "state": "accepted", "at": "2026-11-26T13:05:00.000Z", "by": "karim", "history": [{ "state": "accepted", "by": "lena", "at": "2026-11-26T15:00:00.000Z" }] },
+            { "id": "made-up-2", "what": "The sign-in page says nothing about what a member may do.", "screen": "sign-in", "contact": null, "state": "new", "at": "2026-11-25T11:30:00.000Z", "by": null, "history": [] },
+            { "id": "made-up-1", "what": "رسالة الخطأ تظهر بالإنجليزية في الصفحة العربية.", "screen": "send", "contact": null, "state": "closed", "at": "2026-11-24T08:20:00.000Z", "by": "maya", "history": [{ "state": "closed", "by": "lena", "at": "2026-11-24T10:00:00.000Z" }] }
+          ]
+        }
+      ],
+      "sketch": [
+        { "part": "PageHeader", "title": { "word": "inboxTitle" }, "lead": { "word": "inboxLead" } },
+        {
+          "part": "Row",
+          "children": [
+            { "part": "Badge", "state": "new", "text": { "en": "New · 3", "ar": "جديدة · 3" } },
+            { "part": "Badge", "state": "accepted", "text": { "en": "Accepted · 1", "ar": "مقبولة · 1" } },
+            { "part": "Badge", "state": "closed", "text": { "en": "Closed · 1", "ar": "مغلقة · 1" } }
+          ]
+        },
+        {
+          "view": "InboxList",
+          "items": [
+            { "id": "made-up-5", "what": "The language switch is hard to find on a phone.", "screen": "other", "contact": null, "state": "new", "at": "2026-11-27T16:40:00.000Z", "by": null, "history": [] },
+            { "id": "made-up-4", "what": "أريد أن أعرف متى قُرئت ملاحظتي.", "screen": "send", "contact": null, "state": "new", "at": "2026-11-27T09:15:00.000Z", "by": "maya", "history": [] },
+            { "id": "made-up-3", "what": "The Close button looks like the Accept button.", "screen": "item", "contact": null, "state": "accepted", "at": "2026-11-26T13:05:00.000Z", "by": "karim", "history": [{ "state": "accepted", "by": "lena", "at": "2026-11-26T15:00:00.000Z" }] },
+            { "id": "made-up-2", "what": "The sign-in page says nothing about what a member may do.", "screen": "sign-in", "contact": null, "state": "new", "at": "2026-11-25T11:30:00.000Z", "by": null, "history": [] },
+            { "id": "made-up-1", "what": "رسالة الخطأ تظهر بالإنجليزية في الصفحة العربية.", "screen": "send", "contact": null, "state": "closed", "at": "2026-11-24T08:20:00.000Z", "by": "maya", "history": [{ "state": "closed", "by": "lena", "at": "2026-11-24T10:00:00.000Z" }] }
+          ]
+        }
+      ]
+    }
+  ]
+}
