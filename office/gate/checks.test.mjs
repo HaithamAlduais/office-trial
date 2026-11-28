@@ -221,3 +221,23 @@ test("the app's folder: brain/office.json's «app», by default «product», nev
   s.put("brain/office.json", "not json");
   assert.equal(appFolder(s.repo), "product");
 });
+
+test("the command: a check that cannot run is «blocked», printed so and never taken for passed", () => {
+  const s = scratchRepo();
+  s.put("product/package.json", JSON.stringify({ scripts: { lint: "eslint ." } }));
+  s.put("office/gate/checks.mjs", readFileSync(join(ROOT, "office", "gate", "checks.mjs"), "utf8"));
+  s.git("add", ".");
+  s.git("commit", "-q", "-m", "an app with no brain script");
+  s.git("update-ref", "refs/remotes/origin/test", "HEAD");
+  const said = [];
+  const log = console.log;
+  console.log = (...a) => said.push(a.join(" "));
+  let code;
+  try {
+    code = main(["brain", "--as-is"], { cwd: s.repo });
+  } finally {
+    console.log = log;
+  }
+  assert.equal(code, 1, "a blocked check is no pass");
+  assert.ok(said.some((l) => /^office\/brain: blocked the app has no npm script «brain» \(\d+ s\)$/.test(l)), said.join("\n"));
+});
