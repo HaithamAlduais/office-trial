@@ -93,3 +93,16 @@ test("The live site serves no /brain", async ({ request }) => {
   }
   expect((await request.get(`${live}/`)).status()).toBe(200);
 });
+
+test("The Brain's written words keep their own direction on an Arabic page, and a note's code is drawn as code", async ({ page }) => {
+  await page.goto("/brain/orders/10");
+  await page.getByTestId("language-switch").click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator(".md li").first()).toHaveAttribute("dir", "auto");
+  await expect(page.locator(".md p").first()).toHaveAttribute("dir", "auto");
+  await page.goto("/brain/db");
+  await expect(page.locator("table.brain-table td code", { hasText: /^step$/ })).toHaveCount(1);
+  await expect(page.getByText("`step`")).toHaveCount(0);
+  await page.getByTestId("language-switch").click();
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+});

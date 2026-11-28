@@ -13,12 +13,12 @@ import { fill, type Lang, type WordKey, type Words } from "../words.ts";
 import { dbDrift, readDbNotes } from "./db.ts";
 import { doableNow, needsHuman, readTasks, STAGES, type Stage, type Task } from "./issues.ts";
 import { mapDrift, readMap, realRoutes, type ProductMap } from "./map.ts";
-import { Markdown } from "./markdown.tsx";
+import { Markdown, MarkdownLine } from "./markdown.tsx";
 import { listOrders, readOrder, type Order } from "./orders.ts";
 import { brainDir, filesIn, officeSettings, readText, repoDir, repoPath, walk } from "./place.ts";
 import { say } from "./sketch.tsx";
 
-export type Cell = string | { text: string; href?: string; code?: boolean; chip?: string; dir?: "auto" | "ltr" };
+export type Cell = string | { text: string; href?: string; code?: boolean; chip?: string; dir?: "auto" | "ltr" } | { md: string };
 export type Block =
   | { kind: "lead"; text: string }
   | { kind: "note"; text: string; tone?: "danger" | "ok"; items?: string[] }
@@ -212,7 +212,7 @@ const db: Reader = ({ w }) => {
                 { text: c.name, code: true, dir: "ltr" },
                 { text: c.values ? `${c.type}: ${c.values.join(" | ")}` : c.max ? `${c.type} ≤ ${c.max}` : c.type, code: true, dir: "ltr" },
                 yes(w, c.required),
-                n?.columns[c.name] ?? "—",
+                n?.columns[c.name] ? { md: n.columns[c.name] } : "—",
               ]),
             },
           ],
@@ -476,6 +476,7 @@ export async function readPage(ctx: Ctx): Promise<BrainPage | null> {
 
 function CellView({ cell }: { cell: Cell }) {
   if (typeof cell === "string") return <span dir="auto">{cell}</span>;
+  if ("md" in cell) return <MarkdownLine text={cell.md} />;
   const inner = cell.code ? <code>{cell.text}</code> : cell.text;
   const body = cell.chip ? <span className={`chip chip-${cell.chip}`}>{inner}</span> : inner;
   if (!cell.href) return <span dir={cell.dir}>{body}</span>;

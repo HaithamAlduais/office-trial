@@ -31,6 +31,11 @@ function inline(text: string, linkTo: LinkTo, key = "i"): ReactNode[] {
 
 const cells = (row: string) => row.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
 
+/** One line of markdown's inline marks (code, bold, italic, links), for a table's cell. */
+export function MarkdownLine({ text, linkTo = (t: string) => (/^(https?:\/\/|#|\/)/.test(t) ? t : null) }: { text: string; linkTo?: LinkTo }) {
+  return <span dir="auto">{inline(text, linkTo)}</span>;
+}
+
 /** The markdown `source` as React elements. `linkTo` turns a link's target into an address, or null to show its text
  *  alone; by default only web addresses and the page's own anchors are links. */
 export function Markdown({ source, linkTo = (t) => (/^(https?:\/\/|#|\/)/.test(t) ? t : null) }: { source: string; linkTo?: LinkTo }) {
@@ -61,7 +66,7 @@ export function Markdown({ source, linkTo = (t) => (/^(https?:\/\/|#|\/)/.test(t
     if (heading) {
       const level = Math.min(6, heading[1].length + 1);
       const Tag = `h${level}` as "h2";
-      blocks.push(<Tag key={k++}>{inline(heading[2], linkTo, `h${k}`)}</Tag>);
+      blocks.push(<Tag key={k++} dir="auto">{inline(heading[2], linkTo, `h${k}`)}</Tag>);
       i++;
       continue;
     }
@@ -76,7 +81,7 @@ export function Markdown({ source, linkTo = (t) => (/^(https?:\/\/|#|\/)/.test(t
             <thead>
               <tr>
                 {head.map((h, n) => (
-                  <th key={n}>{inline(h, linkTo, `th${k}-${n}`)}</th>
+                  <th key={n} dir="auto">{inline(h, linkTo, `th${k}-${n}`)}</th>
                 ))}
               </tr>
             </thead>
@@ -84,7 +89,7 @@ export function Markdown({ source, linkTo = (t) => (/^(https?:\/\/|#|\/)/.test(t
               {rows.map((r, rn) => (
                 <tr key={rn}>
                   {r.map((c, cn) => (
-                    <td key={cn}>{inline(c, linkTo, `td${k}-${rn}-${cn}`)}</td>
+                    <td key={cn} dir="auto">{inline(c, linkTo, `td${k}-${rn}-${cn}`)}</td>
                   ))}
                 </tr>
               ))}
@@ -109,7 +114,7 @@ export function Markdown({ source, linkTo = (t) => (/^(https?:\/\/|#|\/)/.test(t
       blocks.push(
         <List key={k++} className="md-list">
           {items.map((t, n) => (
-            <li key={n}>{inline(t, linkTo, `li${k}-${n}`)}</li>
+            <li key={n} dir="auto">{inline(t, linkTo, `li${k}-${n}`)}</li>
           ))}
         </List>,
       );
@@ -118,7 +123,7 @@ export function Markdown({ source, linkTo = (t) => (/^(https?:\/\/|#|\/)/.test(t
     if (/^\s*>/.test(line)) {
       const quote: string[] = [];
       while (i < lines.length && /^\s*>/.test(lines[i])) quote.push(lines[i++].replace(/^\s*>\s?/, ""));
-      blocks.push(<blockquote key={k++}>{inline(quote.join(" "), linkTo, `q${k}`)}</blockquote>);
+      blocks.push(<blockquote key={k++} dir="auto">{inline(quote.join(" "), linkTo, `q${k}`)}</blockquote>);
       continue;
     }
     const para: string[] = [];
