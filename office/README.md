@@ -1,30 +1,52 @@
 # The office
 
-This is the small kit that runs the trial's flow: an order comes in, the office makes a sketch, it is accepted, built, checked, and lands in `test` with a film. This folder holds only what is ours. The agents run on Hermes, the orders live in Notion, and the gate is GitHub's.
+This is the small kit that runs the office's flow. An order comes in as a GitHub issue, the office sketches it, a person accepts it, and it is built, checked, landed in `test` and filmed. This folder holds only what is ours. The agents run on Hermes, the tasks are GitHub issues, and the product's Brain lives in `brain/`.
 
-## What is here today
+Each part is one file with no package and no import from the product, so the gate can run the base branch's own copy of it.
 
-- **`scan/`: the scan for secrets.** It finds a key, a token or a password by its look, in the lines a change adds or in a text. It says the file and the line and never the value. It is one file, `scan.mjs`, with no package and no import from anywhere, so the gate can run the base branch's own copy of it against a pull request. Its tests are in `scan.test.mjs`.
+## The gate: `gate/checks.mjs`
 
-  ```
-  node office/scan/scan.mjs --diff origin/test         # the lines added since the base
-  node office/scan/scan.mjs --text pr-title.txt pr.md  # whole files of words
-  node --test "office/**/*.test.mjs"                   # its tests
-  ```
+The six checks as one command: lint · types · unit · journeys · secret-scan · text-scan.
 
-  It was lifted from the idea and the looks of the Brain's door (its cut of sign-ins and its scan of a diff's added lines), and written again here alone. One change from the door: there, every `NAME=value` at a line's start was a setting. Here it is one only when the name says it holds a secret (KEY, TOKEN, SECRET, PASSWORD…) or the file is a settings file (`.env`, `.ini`, YAML…). That way a plain constant in code, `MAX_RETRIES = 5`, stops nothing. A value with a key's own look is found wherever it stands.
+```
+npm run checks                          # from product/: all six
+npm run checks -- unit lint             # some of them
+npm run checks -- --pr 12 --post        # the checking role: each result posted on the head as a commit status
+```
 
-## What will come
+Where the base branch holds a check, its own copy runs too: a unit test, a journey, the lint rules, the scanner, and this runner itself when a pull request changes it. That is decided by git's object ids. With `--post`, it refuses a tree with changes and a head that is not the pull request's. The workflows in `.github/workflows/` call the same command.
 
-Each comes as its own pull request, and only when the trial reaches it.
+## The scan for secrets: `scan/scan.mjs`
 
-- **The roles' pages.** One page for each kind of agent: the sketcher, the builder and the checker. Each says what that agent reads, what it may change, what it hands on, and which method fits which kind of order.
-- **The fetching program.** A small program with no AI in it. Every minute or two it fetches the orders sent from Notion, refuses a circle or a date that contradicts «this before that» and writes the reason on the order, hands the rest to the office, and writes each result back.
-- **The film.** A program that clicks through the test version in a real browser and films every order landed since the last release, one chapter each. The release then names the version that was filmed.
+It finds a key, a token or a password by its look, in the lines a change adds or in a text. It says the file and the line, and never the value.
 
-## What stays outside
+```
+node office/scan/scan.mjs --diff origin/test         # the lines added since the base
+node office/scan/scan.mjs --text pr-title.txt pr.md  # whole files of words
+```
 
-- **Agents, their queue and their work folders:** Hermes's own board.
-- **Orders, goals and the Accept press:** Notion.
-- **The gate:** GitHub's rules on `test` and `main`, with the checks of `.github/workflows/`.
-- **The product's own map, rules and design:** `brain/`, beside the product, not here.
+It was lifted from the idea and the looks of the Brain's door. One change from the door: there, every `NAME=value` at a line's start was a setting. Here it is one only when the name says it holds a secret, or the file is a settings file. A value with a key's own look is found wherever it stands.
+
+## The sketch recipe: `sketch/sketch.mjs`
+
+It photographs an order's sketch (`brain/orders/<issue>/sketch.json`) as the product's own front end draws it, with made-up data:
+- at phone and desktop width, in English and Arabic, beside what is there today;
+- into `brain/orders/<issue>/pictures/`.
+
+It prints the issue's comment: the Brain link and the pictures. It starts the built product on a free port of its own and ends it.
+
+```
+node office/sketch/sketch.mjs 10 [--comment comment.md] [--build]
+```
+
+## The film: `film/film.mjs`
+
+Every journey, run in a real browser against the built product and filmed, one video each, with an index that names the commit and each journey's result. GitHub's machines make it after a merge into `test` (`.github/workflows/film.yml`) when they run; the office's machine makes it into `film/<commit>/`.
+
+```
+node office/film/film.mjs [--out film] [--build]
+```
+
+## Tests
+
+`node --test "office/**/*.test.mjs"` runs them all. The `unit` check runs them too.

@@ -417,3 +417,206 @@ textarea.control {
     margin-block-end: var(--space-2);
   }
 }
+
+/* ── the Brain (/brain) ─────────────────────────────────────────────────── */
+
+.brain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.brain-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding-block-end: var(--space-3);
+  border-block-end: 1px solid var(--color-line);
+}
+
+.brain-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-small);
+}
+
+.brain-nav-title {
+  font-weight: 700;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.brain-page h2 {
+  font-size: var(--text-large);
+  margin-block-start: var(--space-3);
+}
+
+.table-wrap {
+  max-inline-size: 100%;
+  overflow-x: auto;
+}
+
+.brain-table {
+  border-collapse: collapse;
+  inline-size: 100%;
+  font-size: var(--text-small);
+  background: var(--color-surface);
+}
+
+.brain-table th,
+.brain-table td {
+  border: 1px solid var(--color-line);
+  padding: var(--space-2) var(--space-3);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+.brain-table th {
+  background: var(--color-bg);
+}
+
+.md {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.md p,
+.md h2,
+.md h3,
+.md h4,
+.md blockquote {
+  margin: 0;
+}
+
+.md blockquote {
+  padding-inline-start: var(--space-4);
+  border-inline-start: 3px solid var(--color-line);
+  color: var(--color-muted);
+}
+
+.md-code {
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-small);
+  overflow-x: auto;
+  font-size: var(--text-small);
+  text-align: start;
+}
+
+.md-list {
+  margin: 0;
+  /* both sides: an item in the other language keeps its own direction, and its marker sits on its own side */
+  padding-inline: var(--space-5);
+}
+
+.link-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note-ok {
+  background: var(--color-accepted-bg);
+  border-color: var(--color-accepted);
+  color: var(--color-accepted);
+}
+
+.chip {
+  display: inline-block;
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-round);
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-small);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.chip-on {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.chip-ready {
+  background: var(--color-accepted-bg);
+  color: var(--color-accepted);
+}
+
+.chip-needs-human {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+.chip-accepted {
+  background: var(--color-new-bg);
+  color: var(--color-new);
+}
+
+.chip-on-test,
+.chip-none,
+.chip-proposed,
+.chip-not-ready {
+  background: var(--color-closed-bg);
+  color: var(--color-closed);
+}
+
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.frames,
+.pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.frames figure,
+.pictures figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-inline-size: 100%;
+}
+
+.pictures img {
+  max-inline-size: 100%;
+  inline-size: 390px;
+  block-size: auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-small);
+}
+
+.frame-phone {
+  inline-size: 390px;
+  max-inline-size: 100%;
+  block-size: 640px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-large);
+  background: var(--color-bg);
+}

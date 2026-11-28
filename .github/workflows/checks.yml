@@ -1,9 +1,10 @@
-# The gate: every pull request into test or main runs these checks, and GitHub's rules require them by name —
-# lint · types · unit · journeys · secret-scan (and text-scan, in words.yml).
+# The gate on GitHub's machines: every pull request into test or main runs these checks, and GitHub's rules require
+# them by name — lint · types · unit · journeys · secret-scan (and text-scan, in words.yml).
 #
-# Where the base branch already holds a check (its lint rules, its unit tests, its journeys, its scanner), the base's
-# own copy runs against the pull request too (.github/gate/from-base.sh), so a pull request cannot weaken a check and
-# pass by it at once. What this file cannot hold: a pull request runs its own copy of this file and of from-base.sh.
+# Each job runs one check of office/gate/checks.mjs, the same command the checking role runs on its own machine when
+# GitHub's machines do not run (it then posts each result on the commit as a status under the same name). Where the
+# base branch holds a check (its lint rules, its tests, its journeys, its scanner, the runner itself), the base's own
+# copy runs too. What this file cannot hold: a pull request runs its own copy of this file.
 name: checks
 
 on:
@@ -16,9 +17,6 @@ permissions:
 concurrency:
   group: checks-${{ github.event.pull_request.number }}
   cancel-in-progress: true
-
-env:
-  BASE: origin/${{ github.base_ref }}
 
 jobs:
   lint:
@@ -37,34 +35,27 @@ jobs:
       - name: Install
         working-directory: product
         run: npm ci
-      - name: The base's own lint rules, where they differ
-        run: bash .github/gate/from-base.sh product/eslint.config.mjs product/eslint-base.config.mjs
-      - name: Lint
-        working-directory: product
-        run: npm run lint
-      - name: Lint by the base's rules
-        working-directory: product
-        run: |
-          if [ -f eslint-base.config.mjs ]; then npx eslint . --max-warnings 0 -c eslint-base.config.mjs; else echo "The base's rules are these."; fi
+      - name: lint
+        run: node office/gate/checks.mjs lint
 
   types:
     name: types
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: product
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: product/package-lock.json
       - name: Install
+        working-directory: product
         run: npm ci
-      - name: Types
-        run: npm run typecheck
+      - name: types
+        run: node office/gate/checks.mjs types
 
   unit:
     name: unit
@@ -82,17 +73,8 @@ jobs:
       - name: Install
         working-directory: product
         run: npm ci
-      - name: The base's own unit tests, where they differ
-        run: bash .github/gate/from-base.sh product/tests product/tests-base
-      - name: The product's unit tests (each of the four rules asked of its route)
-        working-directory: product
-        run: npm test
-      - name: The base's unit tests, on this pull request's code
-        working-directory: product
-        run: |
-          if [ -d tests-base ]; then node --test "tests-base/**/*.test.ts"; else echo "The base's unit tests are these."; fi
-      - name: The office's own tests (the scan for secrets)
-        run: node --test "office/**/*.test.mjs"
+      - name: unit
+        run: node office/gate/checks.mjs unit
 
   journeys:
     name: journeys
@@ -110,17 +92,11 @@ jobs:
       - name: Install
         working-directory: product
         run: npm ci
-      - name: The base's own journeys, where they differ
-        run: bash .github/gate/from-base.sh product/e2e product/e2e-base
       - name: The browser
         working-directory: product
         run: npx playwright install --with-deps chromium
-      - name: Build
-        working-directory: product
-        run: npm run build
-      - name: The journeys, in a real browser through the real back end
-        working-directory: product
-        run: npm run e2e
+      - name: journeys
+        run: node office/gate/checks.mjs journeys
       - name: The traces of a journey that failed
         if: failure()
         uses: actions/upload-artifact@v7
@@ -140,14 +116,5 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: The scanner, the base's own copy where it has one
-        run: |
-          if git cat-file -e "$BASE:office/scan/scan.mjs" 2>/dev/null; then
-            git show "$BASE:office/scan/scan.mjs" >"$RUNNER_TEMP/scan.mjs"
-            echo "The base's own scanner runs."
-          else
-            cp office/scan/scan.mjs "$RUNNER_TEMP/scan.mjs"
-            echo "::notice::The base ($BASE) has no scanner yet, so this pull request's own copy runs."
-          fi
-      - name: The lines this pull request adds
-        run: node "$RUNNER_TEMP/scan.mjs" --diff "$BASE"
+      - name: secret-scan
+        run: node office/gate/checks.mjs secret-scan

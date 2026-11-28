@@ -1,9 +1,15 @@
 {
-  "about": "The map of the made-up product «Feedback inbox»: each screen, the routes behind it, and the four rules. product/tests/map.test.ts holds it to the code.",
+  "about": "The map of the made-up product «Feedback inbox»: its screens (each with its roles, flows, module and devices), its flows, its back-end routes and its four rules. /brain/map draws it; product/tests/brain-map.test.ts holds it to the app's real pages and routes.",
   "product": {
     "folder": "product",
     "names": { "en": "Feedback inbox", "ar": "صندوق الملاحظات" },
     "languages": ["en", "ar"],
+    "roles": ["visitor", "user", "member", "admin"],
+    "modules": [
+      { "id": "feedback", "names": { "en": "Feedback", "ar": "الملاحظات" } },
+      { "id": "account", "names": { "en": "Sign-in", "ar": "الدخول" } },
+      { "id": "design", "names": { "en": "Design system", "ar": "نظام التصميم" } }
+    ],
     "people": [
       { "id": "maya", "role": "user", "names": { "en": "Maya", "ar": "مايا" } },
       { "id": "karim", "role": "member", "names": { "en": "Karim", "ar": "كريم" } },
@@ -16,7 +22,10 @@
       "route": "/",
       "file": "product/app/page.tsx",
       "names": { "en": "Send feedback", "ar": "إرسال ملاحظة" },
-      "who": ["everyone"],
+      "roles": ["visitor", "user", "member", "admin"],
+      "flows": ["send-and-read", "languages"],
+      "module": "feedback",
+      "devices": ["phone", "desktop"],
       "reads": [],
       "writes": ["POST /api/feedback"],
       "states": ["form", "sending", "error: what is missing or too long", "error: something went wrong", "thank you"]
@@ -26,7 +35,10 @@
       "route": "/inbox",
       "file": "product/app/inbox/page.tsx",
       "names": { "en": "Inbox", "ar": "الوارد" },
-      "who": ["member", "admin"],
+      "roles": ["member", "admin"],
+      "flows": ["send-and-read", "decide", "languages"],
+      "module": "feedback",
+      "devices": ["phone", "desktop"],
       "reads": ["GET /api/feedback"],
       "writes": [],
       "states": ["loading", "sign in first (nobody signed in)", "refused (a user)", "error", "empty", "the list"]
@@ -36,7 +48,10 @@
       "route": "/inbox/[id]",
       "file": "product/app/inbox/[id]/page.tsx",
       "names": { "en": "One item", "ar": "ملاحظة واحدة" },
-      "who": ["member", "admin"],
+      "roles": ["member", "admin"],
+      "flows": ["send-and-read", "decide", "member-reads"],
+      "module": "feedback",
+      "devices": ["phone", "desktop"],
       "reads": ["GET /api/feedback/[id]"],
       "writes": ["POST /api/feedback/[id]/accept", "POST /api/feedback/[id]/close"],
       "states": ["loading", "sign in first", "refused (a user)", "not found", "error", "read only (a member)", "New, with Accept and Close (an admin)", "Accepted, with Close (an admin)", "Closed: nothing to press", "refused by the route: closed"]
@@ -46,7 +61,10 @@
       "route": "/sign-in",
       "file": "product/app/sign-in/page.tsx",
       "names": { "en": "Sign in", "ar": "الدخول" },
-      "who": ["everyone"],
+      "roles": ["visitor", "user", "member", "admin"],
+      "flows": ["send-and-read", "decide", "member-reads", "languages"],
+      "module": "account",
+      "devices": ["phone", "desktop"],
       "reads": [],
       "writes": ["POST /api/sign-in", "POST /api/sign-out"],
       "states": ["not signed in", "signed in as one of the three", "error"]
@@ -56,16 +74,25 @@
       "route": "/design",
       "file": "product/app/design/page.tsx",
       "names": { "en": "Design system", "ar": "نظام التصميم" },
-      "who": ["everyone"],
+      "roles": ["visitor", "user", "member", "admin"],
+      "flows": ["languages"],
+      "module": "design",
+      "devices": ["phone", "desktop"],
       "reads": [],
       "writes": [],
       "states": ["one state: the tokens and the five parts"]
     }
   ],
+  "flows": [
+    { "id": "send-and-read", "names": { "en": "Send, then read", "ar": "أرسل ثم اقرأ" }, "screens": ["sign-in", "send", "inbox", "item"], "journey": "A user sends feedback and a member sees it" },
+    { "id": "member-reads", "names": { "en": "A member reads only", "ar": "العضو يقرأ فقط" }, "screens": ["sign-in", "item"], "journey": "A member sees no Accept, and the route refuses it" },
+    { "id": "decide", "names": { "en": "Accept or close", "ar": "اقبل أو أغلق" }, "screens": ["sign-in", "inbox", "item"], "journey": "An admin accepts, and the state changes" },
+    { "id": "languages", "names": { "en": "Both languages", "ar": "اللغتان" }, "screens": ["send", "inbox", "sign-in", "design"], "journey": "The switch turns every screen to Arabic, right to left" }
+  ],
   "routes": [
-    { "call": "POST /api/feedback", "file": "product/app/api/feedback/route.ts", "who": ["everyone"], "rules": [1], "answers": { "201": "sent: its id", "400": "what is sent is not one" } },
     { "call": "GET /api/feedback", "file": "product/app/api/feedback/route.ts", "who": ["member", "admin"], "rules": [2], "answers": { "200": "every item, newest first", "401": "nobody signed in", "403": "a user" } },
     { "call": "GET /api/feedback/[id]", "file": "product/app/api/feedback/[id]/route.ts", "who": ["member", "admin"], "rules": [2, 3, 4], "answers": { "200": "the item, and what this person may do with it", "401": "nobody signed in", "403": "a user", "404": "no such item" } },
+    { "call": "POST /api/feedback", "file": "product/app/api/feedback/route.ts", "who": ["everyone"], "rules": [1], "answers": { "201": "sent: its id", "400": "what is sent is not one" } },
     { "call": "POST /api/feedback/[id]/accept", "file": "product/app/api/feedback/[id]/accept/route.ts", "who": ["admin"], "rules": [3, 4], "answers": { "200": "accepted", "401": "nobody signed in", "403": "not an admin", "404": "no such item", "409": "it is closed", "415": "not JSON" } },
     { "call": "POST /api/feedback/[id]/close", "file": "product/app/api/feedback/[id]/close/route.ts", "who": ["admin"], "rules": [3], "answers": { "200": "closed", "401": "nobody signed in", "403": "not an admin", "404": "no such item", "415": "not JSON" } },
     { "call": "POST /api/sign-in", "file": "product/app/api/sign-in/route.ts", "who": ["everyone"], "rules": [], "answers": { "200": "a signed cookie", "400": "not one of the three", "503": "no signing key (production)" } },
@@ -81,11 +108,5 @@
     { "id": "new", "names": { "en": "New", "ar": "جديدة" }, "to": ["accepted", "closed"] },
     { "id": "accepted", "names": { "en": "Accepted", "ar": "مقبولة" }, "to": ["closed"] },
     { "id": "closed", "names": { "en": "Closed", "ar": "مغلقة" }, "to": [] }
-  ],
-  "journeys": [
-    { "says": "A user sends feedback and a member sees it", "file": "product/e2e/journeys.spec.ts" },
-    { "says": "A member sees no Accept, and the route refuses it", "file": "product/e2e/journeys.spec.ts" },
-    { "says": "An admin accepts, and the state changes", "file": "product/e2e/journeys.spec.ts" },
-    { "says": "The switch turns every screen to Arabic, right to left", "file": "product/e2e/journeys.spec.ts" }
   ]
 }
