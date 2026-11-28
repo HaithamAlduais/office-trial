@@ -95,6 +95,16 @@ test("The switch turns every screen to Arabic, right to left", async ({ page }) 
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
   }
+  // what a person wrote keeps its own direction on an Arabic page: English stays left to right, its full stop at its end
+  const id = await sentByNobody(page, `Written in English, read on an Arabic page (${randomUUID()}).`);
+  await page.request.post("/api/sign-in", { data: { person: "karim" } });
+  await page.goto(`/inbox/${id}`);
+  await expect(page.getByTestId("item-what")).toHaveAttribute("dir", "auto");
+  await page.goto("/inbox");
+  await expect(page.locator(`a[href="/inbox/${id}"]`)).toHaveAttribute("dir", "auto");
+
+  await page.goto("/design");
+  await expect(page.locator("code", { hasText: "--color-bg" })).toHaveAttribute("dir", "ltr");
   await page.getByTestId("language-switch").click();
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Design system");

@@ -67,7 +67,7 @@ export function InboxList() {
       <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {seen.items.map((item) => (
           <Card as="li" key={item.id}>
-            <Link className="card-link" href={`/inbox/${item.id}`}>
+            <Link className="card-link" href={`/inbox/${item.id}`} dir="auto">
               {item.what.length > SHORT ? `${item.what.slice(0, SHORT)}…` : item.what}
             </Link>
             <div className="card-meta">

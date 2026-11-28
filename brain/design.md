@@ -27,6 +27,8 @@ They are in `product/components/ui.tsx`. A screen is made of these parts and add
 - **Sides are logical** (`margin-inline-start`, `padding-inline`, `border-block-end`…), so Arabic mirrors itself. No style names a left or a right; the check above holds this too.
 - **Every word is in `product/lib/words.ts`**, in both languages, with the same keys and the same `{places}`. Arabic is written in Arabic, and `product/tests/words.test.ts` holds that. A word is never put together from pieces in a page.
 - **An arrow that points back** points the reading way: «←» in English and «→» in Arabic.
+- **Text a person wrote keeps its own direction.** Feedback, a contact and the like are shown with `dir="auto"`. An English line on an Arabic page then stays left to right, with its full stop at its end.
+- **Code and token names are written left to right** (`dir="ltr"`) on an Arabic page too, so `--color-bg` never reads «color-bg--».
 
 ## Sizes
 

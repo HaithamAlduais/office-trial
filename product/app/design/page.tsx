@@ -18,7 +18,7 @@ export default async function DesignPage() {
               <div className="swatch" key={name}>
                 <span className="swatch-chip" style={{ background: `var(--color-${name})` }} />
                 <span>
-                  <code>--color-{name}</code>
+                  <code dir="ltr">--color-{name}</code>
                   <br />
                   <span className="muted" dir="ltr">
                     {value}
@@ -32,7 +32,7 @@ export default async function DesignPage() {
           <div className="stack" style={{ gap: "var(--space-2)" }}>
             {Object.entries(SPACE).map(([name, value]) => (
               <div className="token" key={name}>
-                <code>--space-{name}</code>
+                <code dir="ltr">--space-{name}</code>
                 <span className="token-bar" style={{ inlineSize: `var(--space-${name})` }} />
                 <span className="muted" dir="ltr">
                   {value}
@@ -47,7 +47,7 @@ export default async function DesignPage() {
               <div className="token" key={name}>
                 <span className="token-corner" style={{ borderRadius: `var(--radius-${name})` }} />
                 <span>
-                  <code>--radius-{name}</code>
+                  <code dir="ltr">--radius-{name}</code>
                   <br />
                   <span className="muted" dir="ltr">
                     {value}
@@ -61,7 +61,7 @@ export default async function DesignPage() {
           <div className="stack" style={{ gap: "var(--space-2)" }}>
             {Object.entries(TEXT).map(([name, value]) => (
               <div key={name}>
-                <code className="small">
+                <code className="small" dir="ltr">
                   --text-{name} · <span dir="ltr">{value}</span>
                 </code>
                 <div style={{ fontSize: `var(--text-${name})` }}>{w.typeSample}</div>

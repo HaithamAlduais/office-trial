@@ -112,7 +112,7 @@ export function ItemView({ id }: { id: string }) {
               {w[`state_${item.state}` as const]}
             </Badge>
           </div>
-          <p className="item-what" data-testid="item-what">
+          <p className="item-what" data-testid="item-what" dir="auto">
             {item.what}
           </p>
           <dl className="facts">
@@ -123,7 +123,7 @@ export function ItemView({ id }: { id: string }) {
             <dt>{w.sentFrom}</dt>
             <dd>{sender ? sender.name[lang] : w.anonymous}</dd>
             <dt>{w.contact}</dt>
-            <dd>{item.contact ?? w.noContact}</dd>
+            <dd dir={item.contact ? "auto" : undefined}>{item.contact ?? w.noContact}</dd>
           </dl>
           {item.state === "closed" ? <p className="note">{w.closedNote}</p> : null}
           {!may.decide ? (
