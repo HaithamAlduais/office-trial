@@ -17,25 +17,28 @@ if ! git cat-file -e "$base:$path" 2>/dev/null; then
   exit 0
 fi
 
+# The same or not is asked of git's own object ids (the base's against HEAD's), never of the files on disk: a checkout
+# made under a person's own git settings may have rewritten their line ends.
+same() { [ "$(git rev-parse -q --verify "$base:$1" 2>/dev/null)" = "$(git rev-parse -q --verify "HEAD:$1" 2>/dev/null)" ]; }
+
 if [ "$(git cat-file -t "$base:$path")" = "blob" ]; then
-  git show "$base:$path" >"$dest"
-  if [ -f "$path" ] && cmp -s "$dest" "$path"; then
-    rm -f "$dest"
+  if same "$path"; then
     echo "The base's $path is the same as the pull request's."
   else
+    git show "$base:$path" >"$dest"
     echo "::notice::This pull request changes $path, so the base's own copy runs too."
   fi
   exit 0
 fi
 
 work="$(mktemp -d)"
-git archive "$base" "$path" | tar -x -C "$work"
+git -c core.autocrlf=false archive "$base" "$path" | tar -x -C "$work"
 kept=0
 while IFS= read -r -d '' file; do
   rel="${file#"$work/$path/"}"
   case "$rel" in
   *.test.* | *.spec.*)
-    if [ -f "$path/$rel" ] && cmp -s "$file" "$path/$rel"; then
+    if same "$path/$rel"; then
       rm -f "$file"
     else
       kept=$((kept + 1))
