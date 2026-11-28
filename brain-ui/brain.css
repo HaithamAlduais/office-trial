@@ -198,7 +198,6 @@ a.row:hover{background:var(--bg)}
 
 /* the screen page: two columns, 1.15 to 1 */
 .cols{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
-.cols>*{min-width:0}
 .vers{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:thin}
 .title{font-size:20px;margin:2px 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .tabbody{margin-top:12px}
