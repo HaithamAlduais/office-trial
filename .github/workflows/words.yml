@@ -1,5 +1,5 @@
-# A pull request's own words — its title and its text — scanned for secrets, each time they change. Apart from
-# checks.yml, so that an edit of the words runs this alone.
+# A pull request's own words — its title and its text — scanned for secrets each time they change: text-scan of
+# office/gate/checks.mjs. Apart from checks.yml, so that an edit of the words runs this alone.
 name: words
 
 on:
@@ -14,9 +14,6 @@ concurrency:
   group: words-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
-env:
-  BASE: origin/${{ github.base_ref }}
-
 jobs:
   text-scan:
     name: text-scan
@@ -29,19 +26,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: The scanner, the base's own copy where it has one
-        run: |
-          if git cat-file -e "$BASE:office/scan/scan.mjs" 2>/dev/null; then
-            git show "$BASE:office/scan/scan.mjs" >"$RUNNER_TEMP/scan.mjs"
-          else
-            cp office/scan/scan.mjs "$RUNNER_TEMP/scan.mjs"
-            echo "::notice::The base ($BASE) has no scanner yet, so this pull request's own copy runs."
-          fi
-      - name: The pull request's title and text
+      - name: text-scan
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_TEXT: ${{ github.event.pull_request.body }}
         run: |
           printf '%s\n' "$PR_TITLE" >"$RUNNER_TEMP/title.txt"
           printf '%s\n' "$PR_TEXT" >"$RUNNER_TEMP/text.md"
-          node "$RUNNER_TEMP/scan.mjs" --text "$RUNNER_TEMP/title.txt" "$RUNNER_TEMP/text.md"
+          node office/gate/checks.mjs text-scan --words "$RUNNER_TEMP/title.txt" "$RUNNER_TEMP/text.md"
