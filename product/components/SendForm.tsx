@@ -4,10 +4,12 @@ import { useState, type FormEvent } from "react";
 import { SCREENS, WHAT_MAX, CONTACT_MAX } from "../lib/feedback.ts";
 import { Button, Card, Field } from "./ui.tsx";
 import { useWords } from "./Words.tsx";
+import { charsLeftLine } from "../lib/words.ts";
 
 export function SendForm() {
   const { w } = useWords();
   const [step, setStep] = useState<"form" | "sending" | "thanks">("form");
+  const [typed, setTyped] = useState(0);
   const [error, setError] = useState<"what" | "other" | null>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -26,6 +28,7 @@ export function SendForm() {
       body: JSON.stringify({ what, screen: data.get("screen"), contact: data.get("contact") }),
     }).catch(() => null);
     if (sent?.status === 201) {
+      setTyped(0);
       setStep("thanks");
       return;
     }
@@ -52,13 +55,20 @@ export function SendForm() {
   return (
     <Card>
       <form className="stack" onSubmit={onSubmit} noValidate>
-        <Field id="what" label={w.fieldWhat} hint={w.fieldWhatHint} error={error === "what" ? w.errorWhat : null}>
+        <Field id="what" label={w.fieldWhat} hint={w.fieldWhatHint} error={error === "what" ? w.errorWhat : null}
+          note={
+            <span className="field-hint" aria-live="polite">
+              {charsLeftLine(w, typed, WHAT_MAX)}
+            </span>
+          }
+        >
           <textarea
             id="what"
             name="what"
             className="control"
             maxLength={WHAT_MAX}
             required
+            onChange={(event) => setTyped(event.currentTarget.value.length)}
             aria-invalid={error === "what"}
             aria-describedby={error === "what" ? "what-hint what-error" : "what-hint"}
           />

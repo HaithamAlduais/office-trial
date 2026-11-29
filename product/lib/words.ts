@@ -24,6 +24,7 @@ const en = {
   sendLead: "Tell the team what happened. Anyone may send, signed in or not.",
   fieldWhat: "What happened",
   fieldWhatHint: "Say what you did and what you saw.",
+  charsLeft: "{n} characters left",
   fieldScreen: "On which screen",
   fieldContact: "Contact (optional)",
   fieldContactHint: "An email or a phone number, if you would like an answer.",
@@ -131,6 +132,7 @@ const ar: Words = {
   sendLead: "أخبر الفريق بما حدث. يمكن لأي أحد أن يرسل، مسجّلًا كان أو لا.",
   fieldWhat: "ماذا حدث",
   fieldWhatHint: "اذكر ما فعلته وما رأيته.",
+  charsLeft: "باقي {n} حرف",
   fieldScreen: "في أي شاشة",
   fieldContact: "وسيلة التواصل (اختيارية)",
   fieldContactHint: "بريد أو رقم هاتف، إن أردت ردًّا.",
@@ -225,3 +227,6 @@ export const WORDS: Record<Lang, Words> = { en, ar };
 export function fill(word: string, values: Record<string, string | number>): string {
   return word.replace(/\{(\w+)\}/g, (all, key: string) => (key in values ? String(values[key]) : all));
 }
+
+/** The line under a box that holds up to «max» characters, when «typed» are in it. */
+export const charsLeftLine = (w: Words, typed: number, max: number): string => fill(w.charsLeft, { n: max - typed });
