@@ -18,8 +18,8 @@ export function Card({ title, children, as: Tag = "section", ...rest }: { title?
   );
 }
 
-/** A label, its control (the child, with class «control» and the id given), a hint and an error. */
-export function Field({ id, label, hint, error, children }: { id: string; label: string; hint?: string; error?: string | null; children: ReactNode }) {
+/** A label, its control (the child, with class «control» and the id given), a hint, a note under it and an error. */
+export function Field({ id, label, hint, note, error, children }: { id: string; label: string; hint?: string; note?: ReactNode; error?: string | null; children: ReactNode }) {
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
@@ -29,6 +29,7 @@ export function Field({ id, label, hint, error, children }: { id: string; label:
           {hint}
         </span>
       ) : null}
+      {note}
       {error ? (
         <span className="field-error" id={`${id}-error`} role="alert">
           {error}
