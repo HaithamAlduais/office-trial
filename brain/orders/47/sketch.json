@@ -1,0 +1,18 @@
+{
+  "title": { "en": "The feedback form shows how many characters are left", "ar": "نموذج الملاحظة يبين كم حرفًا بقي" },
+  "kind": "change",
+  "versions": [{ "v": 1, "line": "One line under the box's hint, counting down from 2,000." }],
+  "screens": [
+    {
+      "id": "home-after",
+      "title": { "en": "Send feedback, with the count", "ar": "أرسل ملاحظة، مع العدّ" },
+      "file": "product/components/SendForm.tsx",
+      "role": "public",
+      "replaces": "home",
+      "changes": [
+        { "n": 1, "where": "under the box «What happened», below its hint", "what": "«{n} characters left» / «باقي {n} حرف», counting down from 2,000" }
+      ]
+    }
+  ],
+  "arrows": [{ "from": "home-after", "to": "home", "label": "the same screen, with the count (replaces «home»)" }]
+}
