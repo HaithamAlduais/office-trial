@@ -1,0 +1,37 @@
+# The office's issue form (handbook Part 5.2), written by the Brain's connect. Never required: saying the order to a
+# chat is the usual way. Its boxes Deadline, Start and Minutes are spelled as the lines the clerk reads.
+name: Order
+description: Ask the office for something. Only the first box is needed.
+labels: ["office"]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What do you want
+      description: >-
+        In your own words. One wish per order. "The <role> can <do what> so that <result>"
+        helps, but is not needed. What is unclear comes back to you as questions;
+        to settle them first, say the order to a chat instead.
+    validations:
+      required: true
+  - type: input
+    id: for-whom
+    attributes:
+      label: For whom
+      description: Which kind of user this is for (a role). Leave it empty if you do not know.
+  - type: input
+    id: deadline
+    attributes:
+      label: Deadline
+      description: YYYY-MM-DD. It must be on the test branch by this day. Leave it empty if there is none.
+      placeholder: "2026-12-05"
+  - type: input
+    id: start
+    attributes:
+      label: Start
+      description: YYYY-MM-DD. It cannot begin before this day. Leave it empty to begin now.
+  - type: input
+    id: minutes
+    attributes:
+      label: Minutes
+      description: Your guess of the work, in minutes. Empty counts as 30.
